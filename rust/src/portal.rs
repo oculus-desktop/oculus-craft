@@ -35,6 +35,52 @@ pub fn unsupported(error: &str) -> bool {
     error.contains("(os error 95)")
 }
 
+/// How a save should reach its destination.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Route {
+    /// The engine's own safe save (a temporary file beside the target, renamed over it).
+    Normal,
+    /// Bytes written into the destination itself, for files the portal can't create siblings of.
+    InPlace,
+}
+
+/// Runs `attempt` with the route a save to `target` needs: [`Route::InPlace`] for an online account, else
+/// [`Route::Normal`], retried as `InPlace` when the portal answers "Operation not supported".
+pub fn save_route<T, E: ToString>(target: &Path, mut attempt: impl FnMut(Route) -> Result<T, E>) -> Result<T, E> {
+    if is_online_account(target) {
+        return attempt(Route::InPlace);
+    }
+    match attempt(Route::Normal) {
+        Err(e) if unsupported(&e.to_string()) => attempt(Route::InPlace),
+        result => result,
+    }
+}
+
+/// Makes a file with `make` in a private staging directory, under the name of `target`, then writes its
+/// bytes into `target` and removes the staging directory. `make` returns what the caller wants back;
+/// `fail` builds the caller's error type from a message. Returns `make`'s value and the staged path.
+pub fn staged_write<T, E>(
+    target: &Path,
+    prefix: &str,
+    fail: impl Fn(String) -> E,
+    make: impl FnOnce(&Path) -> Result<T, E>,
+) -> Result<T, E> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let io_fail = |e: std::io::Error| fail(format!("{}: {e}", target.display()));
+    let name = target.file_name().ok_or_else(|| fail("a save needs a file name".to_owned()))?;
+    let dir = std::env::temp_dir().join(format!("{prefix}-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    std::fs::create_dir_all(&dir).map_err(io_fail)?;
+    let staged = dir.join(name);
+    let result = make(&staged).and_then(|value| {
+        let bytes = std::fs::read(&staged).map_err(io_fail)?;
+        write_into(target, &bytes).map_err(io_fail)?;
+        Ok(value)
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+    result
+}
+
 /// Replaces the contents of `target` in place, putting the old contents back if that fails.
 pub fn write_into(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let old = match std::fs::read(target) {
@@ -67,6 +113,37 @@ mod tests {
         write_into(&f, b"two").unwrap();
         assert_eq!(std::fs::read(&f).unwrap(), b"two");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn staged_write_copies_the_made_file_and_cleans_up() {
+        let dir = std::env::temp_dir().join(format!("oculus-craft-staged-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("doc.txt");
+        let seen = staged_write(&target, "oculus-craft-test", |m| m, |staged| {
+            std::fs::write(staged, b"made").map_err(|e| e.to_string())?;
+            Ok(staged.to_path_buf())
+        })
+        .unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"made");
+        assert!(!seen.exists());
+        let failed = staged_write(&target, "oculus-craft-test", |m| m, |_| Err::<(), _>("nope".to_owned()));
+        assert_eq!(failed.unwrap_err(), "nope");
+        assert_eq!(std::fs::read(&target).unwrap(), b"made");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_plain_file_save_goes_the_normal_way_unless_unsupported() {
+        let p = Path::new("/etc/hostname");
+        assert_eq!(save_route(p, |r| Ok::<_, String>(r)).unwrap(), Route::Normal);
+        let mut tried = vec![];
+        let r = save_route(p, |r| {
+            tried.push(r);
+            if r == Route::Normal { Err("x (os error 95)".to_owned()) } else { Ok(()) }
+        });
+        assert!(r.is_ok());
+        assert_eq!(tried, [Route::Normal, Route::InPlace]);
     }
 
     #[test]
