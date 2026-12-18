@@ -22,6 +22,7 @@ deps = [
 
 sources = files(
     'src/Dialogs.vala',
+    'src/TemplateChooser.vala',
 )
 
 liboculuscraft = library(
