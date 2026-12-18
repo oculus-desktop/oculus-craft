@@ -34,7 +34,11 @@ namespace OculusCraft {
         }
     }
 
-    public delegate void WordArtChosen (string text, string style_id, string? transform_id);
+    /**
+ * What the dialog chose. `style_id` is null when editing and the current style was kept. `transform_id` is null for
+ * no transform (inserting) or no change (editing), and "none" when editing and the text was straightened.
+ */
+public delegate void WordArtChosen (string text, string? style_id, string? transform_id);
 
     /** A style's swatch: "Abc" drawn the way the style says. */
     private class WordArtSwatch : Gtk.DrawingArea {
@@ -75,6 +79,7 @@ namespace OculusCraft {
                 cr.restore ();
             }
             if (style.fill2 != null) {
+                // Filling the glyph outlines takes a gradient, which show_layout would flatten.
                 var gradient = new Cairo.Pattern.linear (0, 0, 0, h);
                 var top = Gdk.RGBA ();
                 var bottom = Gdk.RGBA ();
@@ -83,10 +88,12 @@ namespace OculusCraft {
                 gradient.add_color_stop_rgb (0, top.red, top.green, top.blue);
                 gradient.add_color_stop_rgb (1, bottom.red, bottom.green, bottom.blue);
                 cr.set_source (gradient);
+                Pango.cairo_layout_path (cr, layout);
+                cr.fill ();
             } else {
                 set_source (cr, style.fill);
+                Pango.cairo_show_layout (cr, layout);
             }
-            Pango.cairo_show_layout (cr, layout);
             if (style.outline != null) {
                 set_source (cr, style.outline);
                 cr.set_line_width (style.outline_width);
@@ -98,12 +105,15 @@ namespace OculusCraft {
     }
 
     /**
-     * Insert › WordArt, the same in both apps: type the text, pick a style from the gallery and, where the
-     * engine has text warps, a transform. The app supplies the styles and what to run with the choice.
+     * Insert › WordArt and Format WordArt, the same in both apps: type the text, pick a style from the gallery and,
+     * where the engine has text warps, a transform. The app supplies the styles and what to run with the choice.
+     * When `editing`, no style starts selected (nothing is changed unless one is picked) and the transform list
+     * starts with "Keep" and offers "None" to straighten; `with_text` false hides the text field.
      */
     public class WordArtDialog : Object {
         public static void choose (Gtk.Widget? parent, string title, owned WordArtStyle[] styles, owned WordArtTransform[] transforms,
-                                   string initial_text, owned WordArtChosen done) {
+                                   string initial_text, owned WordArtChosen done, bool editing = false, bool with_text = true,
+                                   string? apply_label = null) {
             var entry = new Gtk.Entry () { text = initial_text, hexpand = true, activates_default = true };
             entry.update_property (Gtk.AccessibleProperty.LABEL, GLib.dgettext (null, N_ ("WordArt text")), -1);
 
@@ -122,7 +132,7 @@ namespace OculusCraft {
                 swatch.update_property (Gtk.AccessibleProperty.LABEL, style.name, -1);
                 gallery.append (swatch);
             }
-            if (styles.length > 0) {
+            if (styles.length > 0 && !editing) {
                 gallery.select_child (gallery.get_child_at_index (0));
             }
             var frame = new Gtk.ScrolledWindow () {
@@ -136,7 +146,7 @@ namespace OculusCraft {
 
             // The panel is destroyed before `applied` fires, so keep what was chosen instead of reading widgets then.
             var typed = initial_text;
-            var picked_style = 0;
+            var picked_style = editing ? -1 : 0;
             var picked_warp = 0;
             entry.changed.connect (() => { typed = entry.text; });
             gallery.selected_children_changed.connect (() => {
@@ -148,12 +158,17 @@ namespace OculusCraft {
 
             Gtk.DropDown? warp = null;
             var form = new Form ();
-            form.section (GLib.dgettext (null, N_ ("Text")));
-            form.row (GLib.dgettext (null, N_ ("Text:")), entry);
+            if (with_text) {
+                form.section (GLib.dgettext (null, N_ ("Text")));
+                form.row (GLib.dgettext (null, N_ ("Text:")), entry);
+            }
             form.section (GLib.dgettext (null, N_ ("Style")));
             form.option (frame);
             if (transforms.length > 0) {
                 var names = new Gtk.StringList (null);
+                if (editing) {
+                    names.append (GLib.dgettext (null, N_ ("Keep")));
+                }
                 names.append (GLib.dgettext (null, N_ ("None")));
                 foreach (var t in transforms) {
                     names.append (t.name);
@@ -164,17 +179,23 @@ namespace OculusCraft {
                 form.row (GLib.dgettext (null, N_ ("Transform:")), warp);
             }
 
-            var panel = new Panel (title, form, 0, GLib.dgettext (null, N_ ("Insert")));
+            var panel = new Panel (title, form, 0, apply_label ?? GLib.dgettext (null, N_ ("Insert")));
             panel.applied.connect (() => {
-                if (styles.length == 0) {
-                    return;
-                }
                 var text = typed.strip ();
-                done (text == "" ? initial_text : text, styles[picked_style].id,
-                      picked_warp > 0 ? transforms[picked_warp - 1].id : null);
+                // Editing lists "Keep" then "None" before the transforms; inserting lists only "None".
+                var lead = editing ? 2 : 1;
+                string? transform = null;
+                if (picked_warp >= lead) {
+                    transform = transforms[picked_warp - lead].id;
+                } else if (editing && picked_warp == 1) {
+                    transform = "none";
+                }
+                done (text == "" ? initial_text : text, picked_style >= 0 ? styles[picked_style].id : null, transform);
             });
             panel.show_over (parent);
-            entry.grab_focus ();
+            if (with_text) {
+                entry.grab_focus ();
+            }
         }
     }
 }
