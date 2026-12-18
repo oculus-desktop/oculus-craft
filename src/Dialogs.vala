@@ -114,12 +114,12 @@ namespace OculusCraft {
             content.append (heading);
             content.append (body);
             if (apply_label != null) {
-                add_button (GLib.dgettext (null, "Cancel"), Gtk.ResponseType.CANCEL);
+                add_button (GLib.dgettext (null, N_ ("Cancel")), Gtk.ResponseType.CANCEL);
                 var apply = add_button (apply_label, Gtk.ResponseType.ACCEPT);
                 apply.add_css_class ("suggested-action");
                 set_default_response (Gtk.ResponseType.ACCEPT);
             } else {
-                add_button (GLib.dgettext (null, "Close"), Gtk.ResponseType.CLOSE);
+                add_button (GLib.dgettext (null, N_ ("Close")), Gtk.ResponseType.CLOSE);
             }
             response.connect ((code) => {
                 destroy ();

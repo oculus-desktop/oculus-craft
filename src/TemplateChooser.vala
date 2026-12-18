@@ -49,7 +49,7 @@ namespace OculusCraft {
                     frame.can_target = false;
                     frame.can_focus = false;
                     // A picture of the document, not a control: screen readers skip it.
-                    frame.update_property (Gtk.AccessibleProperty.LABEL, GLib.dgettext (null, "Preview"), -1);
+                    frame.update_property (Gtk.AccessibleProperty.LABEL, GLib.dgettext (null, N_ ("Preview")), -1);
                     row_box.append (frame);
                 } else {
                     row_box.append (new Gtk.Image.from_icon_name (icon_name) { pixel_size = 32 });
@@ -75,7 +75,7 @@ namespace OculusCraft {
                 max_content_height = 420,
                 propagate_natural_height = true
             };
-            var dialog = new Panel (title, scroller, 480, accept_label != "" ? accept_label : GLib.dgettext (null, "Create"));
+            var dialog = new Panel (title, scroller, 480, accept_label != "" ? accept_label : GLib.dgettext (null, N_ ("Create")));
 
             string? picked = null;
             dialog.applied.connect (() => {
