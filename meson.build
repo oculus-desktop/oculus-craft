@@ -27,6 +27,8 @@ sources = files(
     'src/Dialogs.vala',
     'src/TemplateChooser.vala',
     'src/Worker.vala',
+    'src/EngineSession.vala',
+    'src/Style.vala',
     'src/Recovery.vala',
     'src/Printing.vala',
     'src/AppWindow.vala',

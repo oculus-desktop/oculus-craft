@@ -10,7 +10,8 @@ Vala (`liboculuscraft.so.1`):
 - `Application` and `AppWindow`: the shared app skeleton (`--new-document`, quit, window lookup that reuses a window still on its welcome screen, recovery offered once the window is placed, several files at once).
 - `Recovery`: crash-recovery copies under the app's data folder, parameterised by app folder and file kinds.
 - `Printing`: print a PDF the engine wrote, through poppler and the print portal.
-- `Worker`: the single engine thread behind each app's async session facade.
+- `Worker` and `EngineSession`: the single engine thread behind each app's async session facade, and the base class that owns it (plus a JSON parse helper).
+- `Style`: loads the app's CSS with the shared rules (the round colour swatch) first.
 
 Rust (`rust/`, crate `oculus-craft-ffi`, engine-agnostic): C-string, JSON-argument and panic helpers for a C-ABI bridge, and `portal` (saving to online accounts through the document portal).
 
