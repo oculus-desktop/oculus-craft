@@ -1,0 +1,57 @@
+project(
+    'oculus-craft',
+    'vala', 'c',
+    version: '0.1.0',
+    license: 'GPL-3.0-or-later',
+    meson_version: '>=0.58.0'
+)
+
+# Version 1 of the ABI. Bump `soversion` (and the vapi/pc names) only for a breaking change.
+api_version = '1'
+
+# Strings here use the application's default text domain (dgettext (null, …)), so each app's own catalog translates them.
+add_project_arguments('-DGETTEXT_PACKAGE="oculus-craft"', language: 'c')
+
+deps = [
+    dependency('glib-2.0'),
+    dependency('gobject-2.0'),
+    dependency('gio-2.0'),
+    dependency('gtk4'),
+    dependency('granite-9'),
+]
+
+sources = files(
+    'src/Dialogs.vala',
+)
+
+liboculuscraft = library(
+    'oculuscraft',
+    sources,
+    dependencies: deps,
+    version: '1.0.0',
+    soversion: api_version,
+    vala_header: 'oculuscraft.h',
+    vala_vapi: 'oculuscraft-@0@.vapi'.format(api_version),
+    vala_gir: 'OculusCraft-@0@.gir'.format(api_version),
+    install: true,
+    install_dir: [true, get_option('includedir') / 'oculuscraft-@0@'.format(api_version), get_option('datadir') / 'vala' / 'vapi', true],
+)
+
+import('pkgconfig').generate(
+    liboculuscraft,
+    name: 'oculuscraft-@0@'.format(api_version),
+    description: 'Shared GTK4 and Granite code for the Oculus Desktop office applications',
+    subdirs: 'oculuscraft-@0@'.format(api_version),
+    requires: ['gtk4', 'granite-9'],
+)
+
+# For use as a meson subproject (see the consuming apps' meson.build):
+#   craft = subproject('oculus-craft')
+#   add_project_arguments('--vapidir', craft.get_variable('oculuscraft_vapidir'), '--pkg', 'oculuscraft-1', language: 'vala')
+# The generated vapi lives in this build directory, and the library is linked through the dependency.
+oculuscraft_vapidir = meson.current_build_dir()
+oculuscraft_dep = declare_dependency(
+    link_with: liboculuscraft,
+    include_directories: include_directories('.'),
+    dependencies: deps,
+)
