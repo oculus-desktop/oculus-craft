@@ -18,11 +18,19 @@ deps = [
     dependency('gio-2.0'),
     dependency('gtk4'),
     dependency('granite-9'),
+    dependency('json-glib-1.0'),
+    dependency('poppler-glib'),
+    dependency('libadwaita-1', version: '>=1.8.0'),
 ]
 
 sources = files(
     'src/Dialogs.vala',
     'src/TemplateChooser.vala',
+    'src/Worker.vala',
+    'src/Recovery.vala',
+    'src/Printing.vala',
+    'src/AppWindow.vala',
+    'src/Application.vala',
 )
 
 liboculuscraft = library(
@@ -43,7 +51,7 @@ import('pkgconfig').generate(
     name: 'oculuscraft-@0@'.format(api_version),
     description: 'Shared GTK4 and Granite code for the Oculus Desktop office applications',
     subdirs: 'oculuscraft-@0@'.format(api_version),
-    requires: ['gtk4', 'granite-9'],
+    requires: ['gtk4', 'granite-9', 'json-glib-1.0', 'poppler-glib', 'libadwaita-1'],
 )
 
 # For use as a meson subproject (see the consuming apps' meson.build):

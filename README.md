@@ -3,9 +3,16 @@
 `liboculuscraft.so.1`: Vala/GTK4/Granite code shared by Quill and Cellmere (Oculus Desktop's word processor and spreadsheet).
 GPL-3.0-or-later.
 
-Today: `OculusCraft.AlertDialog`, `Panel`, `Form`, `Appearance` (elementary-style dialogs on Granite) and `TemplateChooser` (the New from Template list).
-Next, in order: Recovery (parameterised by app id and file kinds), Printing (parameterised by a "write a PDF" callback),
-the Application skeleton (actions, quit, new-document, window lookup), then session/result plumbing and the Rust FFI helpers.
+Vala (`liboculuscraft.so.1`):
+
+- `OculusCraft.AlertDialog`, `Panel`, `Form`, `Appearance`: elementary-style dialogs on Granite.
+- `TemplateChooser`: the New from Template list, with optional previews.
+- `Application` and `AppWindow`: the shared app skeleton (`--new-document`, quit, window lookup that reuses a window still on its welcome screen, recovery offered once the window is placed, several files at once).
+- `Recovery`: crash-recovery copies under the app's data folder, parameterised by app folder and file kinds.
+- `Printing`: print a PDF the engine wrote, through poppler and the print portal.
+- `Worker`: the single engine thread behind each app's async session facade.
+
+Rust (`rust/`, crate `oculus-craft-ffi`, engine-agnostic): C-string, JSON-argument and panic helpers for a C-ABI bridge, and `portal` (saving to online accounts through the document portal).
 
 Strings use the application's own text domain (`dgettext (null, …)`), so each app's catalog translates them.
 

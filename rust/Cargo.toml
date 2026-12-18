@@ -1,0 +1,10 @@
+[package]
+name = "oculus-craft-ffi"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Helpers shared by the Quill and Cellmere engine bridges: C-string and panic plumbing, and saving through the document portal"
+
+[dependencies]
+serde_json = "1"
