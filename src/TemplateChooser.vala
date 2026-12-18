@@ -18,11 +18,18 @@ namespace OculusCraft {
         private string[] ids = {};
         private string[] titles = {};
         private string[] descriptions = {};
+        private Gtk.Widget?[] previews = {};
 
-        public void add (string id, string title, string? description = null) {
+        /**
+         * Adds an entry. `preview`, when given, is shown at the left of the row instead of the icon: any
+         * widget, sized by the caller, that is non-interactive (the chooser makes it untargetable). The
+         * chooser keeps it alive until it closes.
+         */
+        public void add (string id, string title, string? description = null, Gtk.Widget? preview = null) {
             ids += id;
             titles += title;
             descriptions += description ?? "";
+            previews += preview;
         }
 
         public async string? choose (Gtk.Widget? parent) {
@@ -37,7 +44,16 @@ namespace OculusCraft {
             list.add_css_class (Granite.CssClass.CARD);
             for (int i = 0; i < ids.length; i++) {
                 var row_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-                row_box.append (new Gtk.Image.from_icon_name (icon_name) { pixel_size = 32 });
+                if (previews[i] != null) {
+                    var frame = new Gtk.Frame (null) { child = previews[i], valign = Gtk.Align.CENTER };
+                    frame.can_target = false;
+                    frame.can_focus = false;
+                    // A picture of the document, not a control: screen readers skip it.
+                    frame.update_property (Gtk.AccessibleProperty.LABEL, GLib.dgettext (null, "Preview"), -1);
+                    row_box.append (frame);
+                } else {
+                    row_box.append (new Gtk.Image.from_icon_name (icon_name) { pixel_size = 32 });
+                }
                 var text = new Gtk.Box (Gtk.Orientation.VERTICAL, 2) { valign = Gtk.Align.CENTER, hexpand = true };
                 text.append (new Gtk.Label (titles[i]) { halign = Gtk.Align.START, xalign = 0 });
                 if (descriptions[i] != "") {
@@ -59,7 +75,7 @@ namespace OculusCraft {
                 max_content_height = 420,
                 propagate_natural_height = true
             };
-            var dialog = new Panel (title, scroller, 420, accept_label != "" ? accept_label : GLib.dgettext (null, "Create"));
+            var dialog = new Panel (title, scroller, 480, accept_label != "" ? accept_label : GLib.dgettext (null, "Create"));
 
             string? picked = null;
             dialog.applied.connect (() => {
