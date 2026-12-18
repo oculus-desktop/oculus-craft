@@ -5,6 +5,24 @@
 
 namespace OculusCraft.Style {
     /**
+     * Calls `show` when the keyboard asks for `widget`'s context menu (the Menu key or Shift+F10), so what a right
+     * click reaches is reachable without a mouse.
+     */
+    public void add_context_menu_keys (Gtk.Widget widget, owned ContextMenu show) {
+        var keys = new Gtk.EventControllerKey ();
+        keys.key_pressed.connect ((keyval, code, state) => {
+            if (keyval == Gdk.Key.Menu || (keyval == Gdk.Key.F10 && (state & Gdk.ModifierType.SHIFT_MASK) != 0)) {
+                show ();
+                return true;
+            }
+            return false;
+        });
+        widget.add_controller (keys);
+    }
+
+    public delegate void ContextMenu ();
+
+    /**
      * Loads the app's CSS once the display exists: the rules both apps share (the round colour swatch, which
      * an app opts into with its `<app>-swatch` style class) followed by `app_css`, the app's own. With a `brand`
      * the header bar is coloured in it, in the shade for the light or dark style, following the desktop's choice.
@@ -17,6 +35,40 @@ namespace OculusCraft.Style {
             colorbutton.%s-swatch button {
                 min-width: 0;
                 padding: 4px 6px;
+            }
+
+            /* Header bar buttons are flat (elementary HIG): no box or border until hovered, pressed or checked. */
+            headerbar menubutton > button,
+            headerbar .linked > button,
+            headerbar .linked > menubutton > button {
+                background: none;
+                border-color: transparent;
+                box-shadow: none;
+            }
+
+            headerbar menubutton > button:hover,
+            headerbar .linked > button:hover {
+                background: alpha(currentColor, 0.14);
+            }
+
+            headerbar button:checked,
+            headerbar menubutton > button:checked {
+                background: alpha(currentColor, 0.22);
+            }
+
+            /* Window controls are plain icons: no circle behind them. */
+            headerbar windowcontrols button > image {
+                background: none;
+                border: none;
+                box-shadow: none;
+            }
+
+            /* A toggle that is on (bold, alignment...) shows it in the accent colour. */
+            box:not(.titlebar) > button.toggle:checked,
+            .linked > button.toggle:checked {
+                background-image: none;
+                background-color: alpha(@accent_color, 0.28);
+                box-shadow: inset 0 -2px 0 @accent_color;
             }
 
             /* The template chosen in "New from Template". */
