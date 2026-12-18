@@ -12,12 +12,9 @@ namespace OculusCraft {
      * {{{
      * public async Result open (string path) {
      *     Result? result = null;
-     *     SourceFunc resume = open.callback;
-     *     submit ((handle) => {
-     *         result = collect (handle, handle.open (path));
-     *         Idle.add ((owned) resume);
+     *     yield run_on_worker ((handle) => {
+     *         result = collect (((Handle) handle).engine, ((Handle) handle).engine.open (path));
      *     });
-     *     yield;
      *     return result;
      * }
      * }}}
@@ -30,6 +27,19 @@ namespace OculusCraft {
 
         protected EngineSession (string thread_name, owned WorkerCreate create) {
             worker = new Worker (thread_name, (owned) create);
+        }
+
+        /**
+         * Runs `job` on the worker thread with the handle and resumes the caller on the main loop when it is done.
+         * Results go out through variables the closure captures.
+         */
+        protected async void run_on_worker (owned WorkerJob job) {
+            SourceFunc resume = run_on_worker.callback;
+            worker.submit ((handle) => {
+                job (handle);
+                Idle.add ((owned) resume);
+            });
+            yield;
         }
 
         /** The JSON in `text`, or null for null, empty or invalid text (invalid text is logged). */

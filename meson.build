@@ -22,6 +22,7 @@ deps = [
     dependency('pangocairo'),
     dependency('poppler-glib'),
     dependency('libadwaita-1', version: '>=1.8.0'),
+    meson.get_compiler('c').find_library('m'),
 ]
 
 sources = files(
@@ -31,9 +32,18 @@ sources = files(
     'src/Worker.vala',
     'src/EngineSession.vala',
     'src/Style.vala',
+    'src/Brand.vala',
+    'src/ZoomControl.vala',
+    'src/StatusBar.vala',
+    'src/Raster.vala',
+    'src/NodeCache.vala',
+    'src/Paths.vala',
     'src/Recovery.vala',
     'src/Printing.vala',
     'src/AppWindow.vala',
+    'src/FindBar.vala',
+    'src/FormatControls.vala',
+    'src/DocumentWindow.vala',
     'src/Application.vala',
 )
 
@@ -68,3 +78,25 @@ oculuscraft_dep = declare_dependency(
     include_directories: include_directories('.'),
     dependencies: deps,
 )
+
+# Pure tests: no display needed.
+brand_test = executable(
+    'test-brand',
+    'test/BrandTest.vala',
+    'src/Brand.vala',
+    dependencies: [dependency('glib-2.0'), dependency('gobject-2.0'), meson.get_compiler('c').find_library('m')],
+    build_by_default: false,
+)
+test('brand', brand_test)
+
+# The cache sits in Raster.vala beside the texture helper; the test links only what it needs.
+raster_test = executable(
+    'test-raster',
+    'test/RasterTest.vala',
+    'src/Raster.vala',
+    'src/NodeCache.vala',
+    'src/Paths.vala',
+    dependencies: [dependency('glib-2.0'), dependency('gobject-2.0'), dependency('gdk-pixbuf-2.0'), dependency('gtk4'), meson.get_compiler('c').find_library('m')],
+    build_by_default: false,
+)
+test('raster', raster_test)
