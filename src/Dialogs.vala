@@ -176,6 +176,12 @@ namespace OculusCraft {
             return accel;
         }
 
+        /** A check box or other self-labelled control across both columns, e.g. an option under a section. */
+        public void option (Gtk.Widget control) {
+            control.halign = Gtk.Align.START;
+            attach (control, 0, next_row++, 2, 1);
+        }
+
         public void row (string label, Gtk.Widget control) {
             var l = new Gtk.Label (label) { halign = Gtk.Align.END, xalign = 1 };
             l.mnemonic_widget = control;
