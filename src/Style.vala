@@ -19,6 +19,16 @@ namespace OculusCraft.Style {
                 padding: 4px 6px;
             }
 
+            /* The template chosen in "New from Template". */
+            row.template-row:selected {
+                background-color: alpha(@accent_color, 0.22);
+                box-shadow: inset 4px 0 0 @accent_color;
+            }
+
+            row.template-row:hover:not(:selected) {
+                background-color: alpha(currentColor, 0.07);
+            }
+
             colorbutton.%s-swatch colorswatch {
                 min-width: 18px;
                 min-height: 18px;

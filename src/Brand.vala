@@ -76,7 +76,13 @@ namespace OculusCraft {
         public string css (bool dark_style) {
             var bg = primary (dark_style);
             var fg = text_on (bg);
-            return "@define-color color_primary %s;\nheaderbar { color: %s; }\nheaderbar .title, headerbar windowcontrols button { color: %s; text-shadow: none; -gtk-icon-shadow: none; }\n".printf (bg, fg, fg);
+            // The bar gets its background outright as well, so a theme that ignores @color_primary still shows the brand
+            // colour. Window controls are plain icons on it (no circles), spaced so they never overlap.
+            return ("@define-color color_primary %s;\n" +
+                    "headerbar { background: %s; color: %s; }\n" +
+                    "headerbar .title, headerbar windowcontrols button { color: %s; text-shadow: none; -gtk-icon-shadow: none; }\n" +
+                    "headerbar windowcontrols button { background: none; border-color: transparent; box-shadow: none; min-width: 24px; min-height: 24px; margin: 0 2px; padding: 0 4px; }\n" +
+                    "headerbar windowcontrols button:hover { background: alpha(%s, 0.18); }\n").printf (bg, bg, fg, fg, fg);
         }
     }
 }

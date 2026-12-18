@@ -64,6 +64,9 @@ namespace OculusCraft {
                 row_box.append (text);
                 var row = new Gtk.ListBoxRow () { child = row_box };
                 row.update_property (Gtk.AccessibleProperty.LABEL, titles[i], -1);
+                // Rows are clickable: a pointer cursor, and the chosen one shows in the accent colour.
+                row.cursor = new Gdk.Cursor.from_name ("pointer", null);
+                row.add_css_class ("template-row");
                 list.append (row);
             }
             list.select_row (list.get_row_at_index (0));
