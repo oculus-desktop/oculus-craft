@@ -19,6 +19,7 @@ deps = [
     dependency('gtk4'),
     dependency('granite-9'),
     dependency('json-glib-1.0'),
+    dependency('pangocairo'),
     dependency('poppler-glib'),
     dependency('libadwaita-1', version: '>=1.8.0'),
 ]
@@ -26,6 +27,7 @@ deps = [
 sources = files(
     'src/Dialogs.vala',
     'src/TemplateChooser.vala',
+    'src/WordArt.vala',
     'src/Worker.vala',
     'src/EngineSession.vala',
     'src/Style.vala',
