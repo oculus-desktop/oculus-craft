@@ -38,21 +38,21 @@ namespace OculusCraft.Style {
             }
 
             /* Header bar buttons are flat (elementary HIG): no box or border until hovered, pressed or checked. */
-            headerbar menubutton > button,
-            headerbar .linked > button,
-            headerbar .linked > menubutton > button {
+            headerbar > windowhandle > box > box > menubutton > button,
+            headerbar > windowhandle > box > box > .linked > button,
+            headerbar > windowhandle > box > box > .linked > menubutton > button {
                 background: none;
                 border-color: transparent;
                 box-shadow: none;
             }
 
-            headerbar menubutton > button:hover,
-            headerbar .linked > button:hover {
+            headerbar > windowhandle > box > box > menubutton > button:hover,
+            headerbar > windowhandle > box > box > .linked > button:hover {
                 background: alpha(currentColor, 0.14);
             }
 
-            headerbar button:checked,
-            headerbar menubutton > button:checked {
+            headerbar > windowhandle > box > box > button:checked,
+            headerbar > windowhandle > box > box > menubutton > button:checked {
                 background: alpha(currentColor, 0.22);
             }
 

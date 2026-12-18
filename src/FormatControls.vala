@@ -181,7 +181,7 @@ namespace OculusCraft {
         public Gtk.ToggleButton toggle (string? icon, string label, string? action, string? engine_command,
                                         string? text = null) {
             var button = new Gtk.ToggleButton () {
-                css_classes = { "flat" },
+                css_classes = { "flat", "toggle" },
                 focus_on_click = false,
                 tooltip_markup = action != null ? Application.accel_tooltip (action, label) : label
             };
@@ -205,7 +205,7 @@ namespace OculusCraft {
         public Gtk.Button plain (string icon, string label, string? action, string engine_command,
                                  string? params_json = null) {
             var button = new Gtk.Button.from_icon_name (icon) {
-                css_classes = { "flat" },
+                css_classes = { "flat", "toggle" },
                 focus_on_click = false,
                 tooltip_markup = action != null ? Application.accel_tooltip (action, label) : label
             };
@@ -220,7 +220,7 @@ namespace OculusCraft {
         /** A flat button with a short text, like "%" or ".0+". */
         public Gtk.Button text_button (string text, string label, string engine_command) {
             var button = new Gtk.Button.with_label (text) {
-                css_classes = { "flat" },
+                css_classes = { "flat", "toggle" },
                 focus_on_click = false,
                 tooltip_text = label
             };
@@ -235,7 +235,7 @@ namespace OculusCraft {
         /** A flat menu button with a text `label` or, when `icon` is set, an icon named `label` for readers. */
         public Gtk.MenuButton menu_button (string label, string? icon, string? tooltip, MenuModel menu) {
             var button = new Gtk.MenuButton () {
-                css_classes = { "flat" },
+                css_classes = { "flat", "toggle" },
                 tooltip_text = tooltip ?? label,
                 menu_model = menu
             };

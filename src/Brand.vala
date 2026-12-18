@@ -82,7 +82,9 @@ namespace OculusCraft {
                     "headerbar { background: %s; color: %s; }\n" +
                     "headerbar .title, headerbar windowcontrols button { color: %s; text-shadow: none; -gtk-icon-shadow: none; }\n" +
                     "headerbar windowcontrols button { background: none; border-color: transparent; box-shadow: none; min-width: 24px; min-height: 24px; margin: 0 2px; padding: 0 4px; }\n" +
-                    "headerbar windowcontrols button:hover { background: alpha(%s, 0.18); }\n").printf (bg, bg, fg, fg, fg);
+                    "headerbar windowcontrols button:hover { background: alpha(%s, 0.18); }\n" +
+                    "/* Popovers hang off header buttons but are not on the brand colour. */\n" +
+                    "headerbar popover, headerbar popover .title { color: @text_color; }\n").printf (bg, bg, fg, fg, fg);
         }
     }
 }
