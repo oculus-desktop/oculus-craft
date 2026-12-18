@@ -13,7 +13,7 @@ namespace OculusCraft {
         private Gtk.StringList names = new Gtk.StringList (null);
         private unowned FormatControls controls;
 
-        internal FontPicker (FormatControls controls, string engine_command) {
+        internal FontPicker (FormatControls controls, string engine_command, string key = "name") {
             this.controls = controls;
             widget = new Gtk.DropDown (names, new Gtk.PropertyExpression (typeof (Gtk.StringObject), null, "string")) {
                 tooltip_text = _("Font"),
@@ -24,7 +24,7 @@ namespace OculusCraft {
             widget.notify["selected"].connect (() => {
                 var item = widget.selected_item as Gtk.StringObject;
                 if (!controls.syncing && item != null) {
-                    controls.command (engine_command, FormatControls.string_params ("name", item.string));
+                    controls.command (engine_command, FormatControls.string_params (key, item.string));
                     controls.done ();
                 }
             });
@@ -272,8 +272,8 @@ namespace OculusCraft {
 
         // --- pickers --------------------------------------------------------------------------
 
-        public FontPicker font_picker (string engine_command) {
-            return new FontPicker (this, engine_command);
+        public FontPicker font_picker (string engine_command, string key = "name") {
+            return new FontPicker (this, engine_command, key);
         }
 
         /** The font size field; a new size sends `engine_command` with `{"size": n}`. */
