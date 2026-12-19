@@ -70,6 +70,7 @@ namespace OculusCraft {
                 list.append (row);
             }
             list.select_row (list.get_row_at_index (0));
+            Style.leave_on_tab (list);
 
             var scroller = new Gtk.ScrolledWindow () {
                 child = list,

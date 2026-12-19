@@ -23,6 +23,34 @@ namespace OculusCraft.Style {
     public delegate void ContextMenu ();
 
     /**
+     * Makes Tab and Shift+Tab leave a list or grid of choices at once (the arrow keys move within it). Without
+     * this, focus stays on the first item of a ListBox or FlowBox and the buttons cannot be reached.
+     */
+    public void leave_on_tab (Gtk.Widget choices) {
+        var keys = new Gtk.EventControllerKey () { propagation_phase = Gtk.PropagationPhase.CAPTURE };
+        keys.key_pressed.connect ((keyval, code, state) => {
+            if ((keyval != Gdk.Key.Tab && keyval != Gdk.Key.ISO_Left_Tab) || (state & Gdk.ModifierType.CONTROL_MASK) != 0) {
+                return false;
+            }
+            var window = choices.get_root () as Gtk.Window;
+            if (window == null) {
+                return false;
+            }
+            var back = keyval == Gdk.Key.ISO_Left_Tab || (state & Gdk.ModifierType.SHIFT_MASK) != 0;
+            var direction = back ? Gtk.DirectionType.TAB_BACKWARD : Gtk.DirectionType.TAB_FORWARD;
+            var chooser = keys.get_widget ();
+            chooser.can_focus = false;
+            if (!window.child_focus (direction)) {
+                window.set_focus (null);
+                window.child_focus (direction);
+            }
+            chooser.can_focus = true;
+            return true;
+        });
+        choices.add_controller (keys);
+    }
+
+    /**
      * Loads the app's CSS once the display exists: the rules both apps share (the round colour swatch, which
      * an app opts into with its `<app>-swatch` style class) followed by `app_css`, the app's own. With a `brand`
      * the header bar is coloured in it, in the shade for the light or dark style, following the desktop's choice.

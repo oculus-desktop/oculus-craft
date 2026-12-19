@@ -125,6 +125,7 @@ public delegate void WordArtChosen (string text, string? style_id, string? trans
                 row_spacing = 4,
                 column_spacing = 4
             };
+            Style.leave_on_tab (gallery);
             gallery.update_property (Gtk.AccessibleProperty.LABEL, GLib.dgettext (null, N_ ("WordArt styles")), -1);
             foreach (var style in styles) {
                 var swatch = new WordArtSwatch (style, GLib.dgettext (null, N_ ("Abc")));
