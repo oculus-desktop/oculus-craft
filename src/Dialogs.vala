@@ -133,7 +133,8 @@ namespace OculusCraft {
             transient_for = window_of (parent);
             var owner = transient_for as DocumentWindow;
             if (owner != null) {
-                ((Gtk.Widget) this).destroy.connect (() => {
+                // Not `destroy`: that waits for the last reference, which the dialog's own handlers often hold.
+                ((Gtk.Widget) this).unmap.connect (() => {
                     // After the dialog's own handlers, which may open another dialog.
                     Idle.add (() => {
                         if (owner.is_active || owner.get_focus () == null) {
