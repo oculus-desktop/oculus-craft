@@ -66,6 +66,15 @@ namespace OculusCraft {
             entry.grab_focus ();
         }
 
+        /** Closes the bar; the keyboard goes back to the document. False when it was not open. */
+        public bool hide_bar () {
+            if (!bar.search_mode_enabled) {
+                return false;
+            }
+            bar.search_mode_enabled = false;
+            return true;
+        }
+
         /** Jumps to the next (or previous) match; opens the bar first when there is nothing to search for. */
         public void find_next (bool forward = true) {
             if (entry.text == "") {
@@ -79,7 +88,9 @@ namespace OculusCraft {
             var label = provider.find_label;
             entry = new Gtk.SearchEntry () { placeholder_text = label, width_chars = 32, hexpand = true };
             entry.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
-            status = new Gtk.Label ("");
+            // A fixed width, so the buttons do not move as the count changes.
+            status = new Gtk.Label ("") { width_chars = 16, max_width_chars = 24, xalign = 0,
+                                          ellipsize = Pango.EllipsizeMode.END };
             status.add_css_class ("dim-label");
             status.add_css_class ("numeric");
 
@@ -144,6 +155,10 @@ namespace OculusCraft {
             bar.child = box;
             bar.connect_entry (entry);
             append (bar);
+            // Escape closes from any of the bar's controls, not only the search field.
+            var keys = new Gtk.EventControllerKey () { propagation_phase = Gtk.PropagationPhase.CAPTURE };
+            keys.key_pressed.connect ((keyval, code, state) => keyval == Gdk.Key.Escape && hide_bar ());
+            add_controller (keys);
 
             if (provider.find_as_you_type) {
                 entry.search_changed.connect (() => search.begin (true));

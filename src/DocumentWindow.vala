@@ -101,14 +101,31 @@ namespace OculusCraft {
         protected virtual void open_failed () {}
         /** Format to suggest in Save As. */
         protected virtual string preferred_extension () { return writable_extensions[0]; }
-        /** Folder the choosers start in. */
+        /** Folder the choosers start in: the document's own, else Documents. */
         protected virtual File? initial_folder () {
-            return document_path != null ? File.new_for_path (document_path).get_parent () : null;
+            if (document_path != null) {
+                return File.new_for_path (document_path).get_parent ();
+            }
+            unowned string? documents = Environment.get_user_special_dir (UserDirectory.DOCUMENTS);
+            return documents != null ? File.new_for_path (documents) : null;
         }
+        /** Extensions Open accepts; only these are offered under Open Recent. */
+        public virtual string[] openable_extensions { owned get { return format_extensions; } }
+        /** Gives the keyboard back to the document, after a dialog or a menu has had it. */
+        public virtual void focus_document () {}
 
         // --- construction ----------------------------------------------------------------------
 
+        private Menu? recent_section = null;
+        private string recent_empty_label = "";
+        private int recent_limit = 6;
+
         construct {
+            var open_recent = new SimpleAction ("open-recent", VariantType.STRING);
+            open_recent.activate.connect ((parameter) => open_file (File.new_for_uri (parameter.get_string ())));
+            add_action (open_recent);
+            Gtk.RecentManager.get_default ().changed.connect (fill_recent);
+            map.connect (() => watch_menus (this));
             recovery_id = recovery != null ? recovery.new_id () : "";
             if (autosave_seconds > 0) {
                 autosave_source = Timeout.add_seconds (autosave_seconds, () => {
@@ -161,26 +178,62 @@ namespace OculusCraft {
 
         /**
          * Fills `section` with the app's recent files as `win.open-recent` items, or a disabled
-         * `empty_label` item. The app registers the `open-recent` action (string target, a URI).
+         * `empty_label` item, and keeps it current.
          */
         public void refresh_recent (Menu section, string empty_label, int limit = 6) {
-            section.remove_all ();
+            recent_section = section;
+            recent_empty_label = empty_label;
+            recent_limit = limit;
+            fill_recent ();
+        }
+
+        private void fill_recent () {
+            if (recent_section == null) {
+                return;
+            }
+            recent_section.remove_all ();
             var items = Gtk.RecentManager.get_default ().get_items ();
             items.sort ((a, b) => b.get_modified ().compare (a.get_modified ()));
             var shown = 0;
             foreach (var item in items) {
-                if (!item.has_application (Environment.get_application_name () ?? app_name) || !item.exists ()) {
+                // Choosers also record pictures and exported PDFs; only documents belong here.
+                if (!item.has_application (Environment.get_application_name () ?? app_name) || !item.exists ()
+                    || !(extension_of (item.get_uri ()) in openable_extensions)) {
                     continue;
                 }
                 var menu_item = new MenuItem (item.get_display_name (), null);
                 menu_item.set_action_and_target_value ("win.open-recent", new Variant.string (item.get_uri ()));
-                section.append_item (menu_item);
-                if (++shown >= limit) {
+                recent_section.append_item (menu_item);
+                if (++shown >= recent_limit) {
                     break;
                 }
             }
             if (shown == 0) {
-                section.append_item (new MenuItem (empty_label, "win.none"));
+                recent_section.append_item (new MenuItem (recent_empty_label, "win.none"));
+            }
+        }
+
+        // When a header menu closes, the keyboard goes back to the document rather than staying on its button.
+        private GenericSet<Gtk.MenuButton> watched = new GenericSet<Gtk.MenuButton> (direct_hash, direct_equal);
+
+        private void watch_menus (Gtk.Widget widget) {
+            var button = widget as Gtk.MenuButton;
+            if (button != null && !watched.contains (button)) {
+                watched.add (button);
+                button.notify["active"].connect (() => {
+                    if (!button.active) {
+                        Idle.add (() => {
+                            var focus = get_focus ();
+                            if (is_active && (focus == null || focus == button || focus.is_ancestor (button))) {
+                                focus_document ();
+                            }
+                            return Source.REMOVE;
+                        });
+                    }
+                });
+            }
+            for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ()) {
+                watch_menus (child);
             }
         }
 
@@ -518,20 +571,79 @@ namespace OculusCraft {
             return "%s.%s".printf (dot > 0 ? name.substring (0, dot) : name, extension);
         }
 
-        /** A Save As chooser over `writable_extensions`; adds the extension when none was typed. */
+        /**
+         * A Save As chooser. Choosing another format changes the extension; with no usable extension typed
+         * the chosen format's is added.
+         */
         protected async string? choose_save_path (string title, string initial_name) {
-            var dialog = new Gtk.FileDialog () { title = title, initial_name = initial_name };
-            var filters = new ListStore (typeof (Gtk.FileFilter));
+            var chooser = new Gtk.FileChooserNative (title, this, Gtk.FileChooserAction.SAVE, null, null) {
+                modal = true
+            };
             var names = format_names;
             var extensions = format_extensions;
+            var filters = new Gtk.FileFilter[extensions.length];
+            var initial = extension_of (initial_name);
+            var chosen = 0;
             for (int i = 0; i < extensions.length; i++) {
-                var filter = new Gtk.FileFilter () { name = names[i] };
-                filter.add_suffix (extensions[i]);
-                filters.append (filter);
+                filters[i] = new Gtk.FileFilter () { name = names[i] };
+                filters[i].add_suffix (extensions[i]);
+                chooser.add_filter (filters[i]);
+                if (extensions[i] == initial) {
+                    chosen = i;
+                }
             }
-            dialog.filters = filters;
-            dialog.initial_folder = initial_folder ();
-            return yield run_save_dialog (dialog, writable_extensions, extension_of (initial_name));
+            if (extensions.length > 0) {
+                chooser.filter = filters[chosen];
+            }
+            chooser.set_current_name (initial_name);
+            try {
+                var folder = initial_folder ();
+                if (folder != null) {
+                    chooser.set_current_folder (folder);
+                }
+            } catch (Error e) {
+                debug ("Save folder: %s", e.message);
+            }
+            string? path = null;
+            chooser.response.connect ((response) => {
+                if (response == Gtk.ResponseType.ACCEPT) {
+                    path = chooser.get_file ().get_path ();
+                    var selected = chosen;
+                    for (int i = 0; i < filters.length; i++) {
+                        if (chooser.filter == filters[i]) {
+                            selected = i;
+                        }
+                    }
+                    if (path != null) {
+                        path = save_path_for (path, extensions, selected, selected != chosen);
+                    }
+                }
+                choose_save_path.callback ();
+            });
+            chooser.show ();
+            yield;
+            chooser.destroy ();
+            focus_document ();
+            return path;
+        }
+
+        private string save_path_for (string chosen_path, string[] extensions, int selected, bool format_changed) {
+            var path = chosen_path;
+            var typed = extension_of (path);
+            // "name.docx.docx" is the name typed in front of the suggested extension.
+            while (typed != "" && path.down ().has_suffix (".%s.%s".printf (typed, typed))) {
+                path = path.substring (0, path.length - typed.length - 1);
+            }
+            if (selected < extensions.length && (format_changed || !(typed in writable_extensions))) {
+                if (typed in extensions) {
+                    path = path.substring (0, path.length - typed.length - 1);
+                }
+                path += "." + extensions[selected];
+            }
+            if (path != chosen_path) {
+                toast (_("Saving as “%s”").printf (Path.get_basename (path)));
+            }
+            return path;
         }
 
         protected async string? choose_pdf_path () {

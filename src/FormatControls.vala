@@ -21,6 +21,7 @@ namespace OculusCraft {
                 width_request = 170
             };
             widget.update_property (Gtk.AccessibleProperty.LABEL, _("Font"), -1);
+            hook_search (widget);
             widget.notify["selected"].connect (() => {
                 var item = widget.selected_item as Gtk.StringObject;
                 if (!controls.syncing && item != null) {
@@ -28,6 +29,38 @@ namespace OculusCraft {
                     controls.done ();
                 }
             });
+        }
+
+        // The drop-down's search field does nothing on Enter; take the first name starting with (else
+        // containing) what was typed.
+        private void hook_search (Gtk.Widget from) {
+            var search = from as Gtk.SearchEntry;
+            if (search != null) {
+                search.activate.connect (() => {
+                    var typed = search.text.casefold ();
+                    var found = Gtk.INVALID_LIST_POSITION;
+                    for (uint i = 0; i < names.get_n_items (); i++) {
+                        var name = names.get_string (i).casefold ();
+                        if (name.has_prefix (typed)) {
+                            found = i;
+                            break;
+                        }
+                        if (found == Gtk.INVALID_LIST_POSITION && name.contains (typed)) {
+                            found = i;
+                        }
+                    }
+                    if (typed != "" && found != Gtk.INVALID_LIST_POSITION) {
+                        var popover = search.get_ancestor (typeof (Gtk.Popover)) as Gtk.Popover;
+                        popover.popdown ();
+                        widget.selected = found;
+                        controls.done ();
+                    }
+                });
+                return;
+            }
+            for (var child = from.get_first_child (); child != null; child = child.get_next_sibling ()) {
+                hook_search (child);
+            }
         }
 
         /** Lists the families the display has, sorted. */
@@ -68,6 +101,96 @@ namespace OculusCraft {
             }
             names.append (family);
             widget.selected = names.get_n_items () - 1;
+        }
+    }
+
+    /** See `FormatControls.color_button`. */
+    public class ColorSplitButton : Gtk.Box {
+        /** The user applied a colour. */
+        public signal void picked (Gdk.RGBA color);
+
+        private const string[] PALETTE = {
+            "000000", "434343", "666666", "999999", "CCCCCC", "FFFFFF",
+            "C6262E", "F37329", "F9C440", "68B723", "28BCA3", "3689E6",
+            "7A36B1", "A56DE2", "DE3E80", "715344", "1C71D8", "0E7A0D"
+        };
+
+        private Gdk.RGBA last;
+        private Gtk.DrawingArea swatch = new Gtk.DrawingArea () { content_width = 18, content_height = 18 };
+
+        public ColorSplitButton (string label, Gdk.RGBA initial) {
+            Object (orientation: Gtk.Orientation.HORIZONTAL, spacing: 0);
+            add_css_class ("linked");
+            add_css_class ("color-split");
+            last = initial;
+            swatch.set_draw_func ((area, cr, width, height) => {
+                cr.arc (width / 2.0, height / 2.0, double.min (width, height) / 2.0 - 0.5, 0, 2 * Math.PI);
+                Gdk.cairo_set_source_rgba (cr, last);
+                cr.fill_preserve ();
+                cr.set_source_rgba (0.5, 0.5, 0.5, 0.7);
+                cr.set_line_width (1);
+                cr.stroke ();
+            });
+            var apply = new Gtk.Button () { child = swatch, css_classes = { "flat" }, focus_on_click = false,
+                                            tooltip_text = label };
+            apply.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
+            apply.clicked.connect (() => picked (last));
+            append (apply);
+
+            var popover = new Gtk.Popover ();
+            var grid = new Gtk.Grid () { row_spacing = 2, column_spacing = 2 };
+            for (int i = 0; i < PALETTE.length; i++) {
+                var color = Gdk.RGBA ();
+                color.parse ("#" + PALETTE[i]);
+                var dot = new Gtk.DrawingArea () { content_width = 20, content_height = 20 };
+                var shade = color;
+                dot.set_draw_func ((area, cr, width, height) => {
+                    cr.arc (width / 2.0, height / 2.0, 9.5, 0, 2 * Math.PI);
+                    Gdk.cairo_set_source_rgba (cr, shade);
+                    cr.fill_preserve ();
+                    cr.set_source_rgba (0.5, 0.5, 0.5, 0.7);
+                    cr.set_line_width (1);
+                    cr.stroke ();
+                });
+                var choice = new Gtk.Button () { child = dot, css_classes = { "flat" }, tooltip_text = "#" + PALETTE[i] };
+                choice.update_property (Gtk.AccessibleProperty.LABEL, "#" + PALETTE[i], -1);
+                choice.clicked.connect (() => {
+                    popover.popdown ();
+                    choose (shade);
+                });
+                grid.attach (choice, i % 6, i / 6);
+            }
+            var more = new Gtk.Button.with_label (_("More Colours…")) { css_classes = { "flat" }, margin_top = 6 };
+            more.clicked.connect (() => {
+                popover.popdown ();
+                pick_other.begin (label);
+            });
+            var content = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+            content.append (grid);
+            content.append (more);
+            popover.child = content;
+            var arrow = new Gtk.MenuButton () { popover = popover, css_classes = { "flat" }, focus_on_click = false,
+                                                tooltip_text = _("Choose %s").printf (label) };
+            arrow.update_property (Gtk.AccessibleProperty.LABEL, _("Choose %s").printf (label), -1);
+            append (arrow);
+        }
+
+        private void choose (Gdk.RGBA color) {
+            last = color;
+            swatch.queue_draw ();
+            picked (color);
+        }
+
+        private async void pick_other (string title) {
+            try {
+                var dialog = new Gtk.ColorDialog () { title = title, with_alpha = false };
+                var color = yield dialog.choose_rgba (get_root () as Gtk.Window, last, null);
+                if (color != null) {
+                    choose (color);
+                }
+            } catch (Error e) {
+                debug ("Colour dialog: %s", e.message);
+            }
         }
     }
 
@@ -249,23 +372,16 @@ namespace OculusCraft {
         }
 
         /**
-         * A colour swatch. A new colour sends `engine_command` with `{"color": "<hex>"}`, `#`-prefixed when
-         * the engine wants it.
+         * A colour split button: the button applies the colour last picked, the arrow offers a palette and
+         * any other colour. Sends `engine_command` with `{"color": "<hex>"}`, `#`-prefixed when the engine
+         * wants it.
          */
-        public Gtk.ColorDialogButton color_button (string label, string engine_command, Gdk.RGBA initial,
-                                                   bool hash_prefix = false) {
-            var button = new Gtk.ColorDialogButton (new Gtk.ColorDialog () { title = label, with_alpha = false }) {
-                tooltip_text = label,
-                rgba = initial
-            };
-            button.add_css_class (swatch_class);
-            button.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
-            button.notify["rgba"].connect (() => {
-                Gdk.RGBA? c = button.get_rgba ();
-                if (!syncing && c != null) {
-                    command (engine_command, string_params ("color", (hash_prefix ? "#" : "") + hex (c)));
-                    done ();
-                }
+        public ColorSplitButton color_button (string label, string engine_command, Gdk.RGBA initial,
+                                              bool hash_prefix = false) {
+            var button = new ColorSplitButton (label, initial);
+            button.picked.connect ((c) => {
+                command (engine_command, string_params ("color", (hash_prefix ? "#" : "") + hex (c)));
+                done ();
             });
             return button;
         }

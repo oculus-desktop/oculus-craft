@@ -131,6 +131,18 @@ namespace OculusCraft {
 
         public void show_over (Gtk.Widget? parent) {
             transient_for = window_of (parent);
+            var owner = transient_for as DocumentWindow;
+            if (owner != null) {
+                ((Gtk.Widget) this).destroy.connect (() => {
+                    // After the dialog's own handlers, which may open another dialog.
+                    Idle.add (() => {
+                        if (owner.is_active || owner.get_focus () == null) {
+                            owner.focus_document ();
+                        }
+                        return Source.REMOVE;
+                    });
+                });
+            }
             present ();
         }
     }

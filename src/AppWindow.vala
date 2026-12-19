@@ -9,6 +9,11 @@ namespace OculusCraft {
      * still on its welcome screen is "blank" and is reused for the next New or Open.
      */
     public abstract class AppWindow : Gtk.ApplicationWindow {
+        construct {
+            // The header bar of the app's own windows carries the brand colour (see `Brand`).
+            add_css_class ("oculus-brand");
+        }
+
         /** True while the window shows its welcome screen and nothing is loading. */
         public abstract bool is_blank { get; }
         /** Starts an empty untitled document in this window. */

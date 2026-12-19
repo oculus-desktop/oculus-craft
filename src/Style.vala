@@ -99,6 +99,26 @@ namespace OculusCraft.Style {
                 box-shadow: inset 0 -2px 0 @accent_color;
             }
 
+            toast {
+                background-color: rgba(30, 30, 30, 0.94);
+                color: white;
+                border-radius: 9px;
+                padding: 6px 9px;
+            }
+
+            /* A colour split button takes little more room than the swatch alone. */
+            .color-split > button,
+            .color-split > menubutton > button {
+                min-width: 0;
+                padding-left: 4px;
+                padding-right: 4px;
+            }
+
+            .color-split > menubutton arrow {
+                min-width: 10px;
+                -gtk-icon-size: 10px;
+            }
+
             /* The template chosen in "New from Template". */
             row.template-row:selected {
                 background-color: alpha(@accent_color, 0.22);
