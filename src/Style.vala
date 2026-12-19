@@ -106,6 +106,14 @@ namespace OculusCraft.Style {
                 padding: 6px 9px;
             }
 
+            toast button {
+                background: rgba(255, 255, 255, 0.16);
+                color: white;
+                border: none;
+                box-shadow: none;
+                text-shadow: none;
+            }
+
             /* A colour split button takes little more room than the swatch alone. */
             .color-split > button,
             .color-split > menubutton > button {

@@ -36,6 +36,22 @@ namespace OculusCraft {
         private void hook_search (Gtk.Widget from) {
             var search = from as Gtk.SearchEntry;
             if (search != null) {
+                // The list shows nothing at all when no name matches; say so.
+                var content = search.get_ancestor (typeof (Gtk.Popover)) as Gtk.Popover;
+                var box = content != null ? content.child as Gtk.Box : null;
+                if (box != null) {
+                    var none = new Gtk.Label (_("No matching fonts")) { visible = false, margin_top = 6, margin_bottom = 6 };
+                    none.add_css_class ("dim-label");
+                    box.append (none);
+                    search.search_changed.connect (() => {
+                        var typed = search.text.casefold ();
+                        var found = typed == "";
+                        for (uint i = 0; !found && i < names.get_n_items (); i++) {
+                            found = names.get_string (i).casefold ().contains (typed);
+                        }
+                        none.visible = !found;
+                    });
+                }
                 search.activate.connect (() => {
                     var typed = search.text.casefold ();
                     var found = Gtk.INVALID_LIST_POSITION;

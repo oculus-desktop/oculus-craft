@@ -159,6 +159,15 @@ namespace OculusCraft {
             var keys = new Gtk.EventControllerKey () { propagation_phase = Gtk.PropagationPhase.CAPTURE };
             keys.key_pressed.connect ((keyval, code, state) => keyval == Gdk.Key.Escape && hide_bar ());
             add_controller (keys);
+            // Tab goes from what to find straight to what to replace it with.
+            var tab = new Gtk.EventControllerKey () { propagation_phase = Gtk.PropagationPhase.CAPTURE };
+            tab.key_pressed.connect ((keyval, code, state) => {
+                if (keyval != Gdk.Key.Tab || !replace_toggle.active || (state & Gdk.ModifierType.SHIFT_MASK) != 0) {
+                    return false;
+                }
+                return replacement.grab_focus ();
+            });
+            entry.add_controller (tab);
 
             if (provider.find_as_you_type) {
                 entry.search_changed.connect (() => search.begin (true));

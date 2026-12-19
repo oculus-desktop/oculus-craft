@@ -249,7 +249,7 @@ namespace OculusCraft {
 
         /** Opens `file`, first offering to save changes to the document being replaced. */
         protected async void open_checked (File file) {
-            if (opening || !(yield prepare ())) {
+            if (show_if_open (file) || opening || !(yield prepare ())) {
                 return;
             }
             yield stop_running ();
@@ -262,6 +262,18 @@ namespace OculusCraft {
                 }
             }
             yield load_document (file);
+        }
+
+        // A second copy of an open file would overwrite the first one's changes on save: show that window instead.
+        private bool show_if_open (File file) {
+            foreach (var window in application.get_windows ()) {
+                var other = window as DocumentWindow;
+                if (other != null && other.document_path != null && file.equal (File.new_for_path (other.document_path))) {
+                    other.present ();
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Remembers a successful load so the next autosave and Save behave. */
