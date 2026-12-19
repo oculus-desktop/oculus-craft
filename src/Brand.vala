@@ -83,8 +83,9 @@ namespace OculusCraft {
                     "window.oculus-brand headerbar .title, window.oculus-brand headerbar windowcontrols button { color: %s; text-shadow: none; -gtk-icon-shadow: none; }\n" +
                     "window.oculus-brand headerbar windowcontrols button { background: none; border-color: transparent; box-shadow: none; min-width: 24px; min-height: 24px; margin: 0 2px; padding: 0 4px; }\n" +
                     "window.oculus-brand headerbar windowcontrols button:hover { background: alpha(%s, 0.18); }\n" +
-                    "/* Popovers hang off header buttons but are not on the brand colour. */\n" +
-                    "window.oculus-brand headerbar popover, window.oculus-brand headerbar popover .title { color: @text_color; }\n").printf (bg, bg, fg, fg, fg);
+                    "/* Popovers hang off header buttons but are not on the brand colour. The colour is literal: a theme\n" +
+                    "   colour name that does not resolve would leave the header's own colour, white on white. */\n" +
+                    "window.oculus-brand headerbar popover, window.oculus-brand headerbar popover .title { color: %s; text-shadow: none; -gtk-icon-shadow: none; }\n").printf (bg, bg, fg, fg, fg, dark_style ? "#fafafa" : "#333333");
         }
     }
 }

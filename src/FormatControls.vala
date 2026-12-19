@@ -169,7 +169,7 @@ namespace OculusCraft {
             content.append (grid);
             content.append (more);
             popover.child = content;
-            var arrow = new Gtk.MenuButton () { popover = popover, css_classes = { "flat" }, focus_on_click = false,
+            var arrow = new Gtk.MenuButton () { popover = popover, icon_name = "pan-down-symbolic", css_classes = { "flat" }, focus_on_click = false,
                                                 tooltip_text = _("Choose %s").printf (label) };
             arrow.update_property (Gtk.AccessibleProperty.LABEL, _("Choose %s").printf (label), -1);
             append (arrow);
