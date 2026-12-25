@@ -100,3 +100,14 @@ raster_test = executable(
     build_by_default: false,
 )
 test('raster', raster_test)
+
+# Recovery files, the engine thread and the shared widgets, through the library itself
+toolkit_test = executable(
+    'test-toolkit',
+    'test/ToolkitTest.vala',
+    link_with: liboculuscraft,
+    include_directories: include_directories('.'),
+    dependencies: deps,
+    build_by_default: false,
+)
+test('toolkit', toolkit_test)

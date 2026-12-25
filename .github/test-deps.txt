@@ -1,0 +1,6 @@
+pkgconfig(gtk4)
+pkgconfig(granite-9)
+pkgconfig(json-glib-1.0)
+pkgconfig(pangocairo)
+pkgconfig(poppler-glib)
+pkgconfig(libadwaita-1)
