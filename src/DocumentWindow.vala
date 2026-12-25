@@ -127,6 +127,16 @@ namespace OculusCraft {
             Gtk.RecentManager.get_default ().changed.connect (fill_recent);
             map.connect (() => watch_menus (this));
             recovery_id = recovery != null ? recovery.new_id () : "";
+            arm_autosave ();
+            notify["autosave-seconds"].connect (arm_autosave);
+        }
+
+        // Also run when `autosave_seconds` changes, so a subclass's own value takes effect.
+        private void arm_autosave () {
+            if (autosave_source != 0) {
+                Source.remove (autosave_source);
+                autosave_source = 0;
+            }
             if (autosave_seconds > 0) {
                 autosave_source = Timeout.add_seconds (autosave_seconds, () => {
                     autosave.begin ();

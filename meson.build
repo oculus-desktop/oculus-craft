@@ -111,3 +111,29 @@ toolkit_test = executable(
     build_by_default: false,
 )
 test('toolkit', toolkit_test)
+
+# Dialogs, controls, styles and printing on a display; exits 77 without one
+widgets_test = executable(
+    'test-widgets',
+    'test/Support.vala',
+    'test/WidgetsTest.vala',
+    link_with: liboculuscraft,
+    include_directories: include_directories('.'),
+    dependencies: deps,
+    build_by_default: false,
+)
+# One display, one keyboard focus: the display tests do not run side by side
+test('widgets', widgets_test, is_parallel: false)
+
+# The document window and application lifecycle, on a private session bus; exits 77 without a display or dbus-daemon
+window_test = executable(
+    'test-window',
+    'test/Support.vala',
+    'test/WindowTest.vala',
+    link_with: liboculuscraft,
+    include_directories: include_directories('.'),
+    dependencies: deps,
+    build_by_default: false,
+)
+# Choosers and autosave make this take about half a minute
+test('window', window_test, timeout: 120, is_parallel: false)
