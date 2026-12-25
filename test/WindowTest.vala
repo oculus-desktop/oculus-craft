@@ -241,27 +241,34 @@ void expect_toast (TestDoc window, string text) {
 void test_title () {
     var window = window_with ();
     window.child = window.toast_overlay;
-    assert (!window.has_unsaved_changes () && window.is_blank && window.can_take_recovery ());
+    assert_false (window.has_unsaved_changes ());
+    assert_true (window.is_blank);
+    assert_true (window.can_take_recovery ());
     window.start_blank ();
-    assert (window.title == "Untitled" && window.document_name == "Untitled");
+    assert_cmpstr (window.title, CompareOperator.EQ, "Untitled");
+    assert_cmpstr (window.document_name, CompareOperator.EQ, "Untitled");
     window.change ();
-    assert (window.title == "• Untitled" && window.update_title ());
+    assert_cmpstr (window.title, CompareOperator.EQ, "• Untitled");
+    assert_true (window.update_title ());
     window.dirty = false;
-    assert (!window.update_title () && window.title == "Untitled");
+    assert_false (window.update_title ());
+    assert_cmpstr (window.title, CompareOperator.EQ, "Untitled");
     window.change ();
     shut (window);
 }
 
 void test_names () {
-    assert (DocumentWindow.extension_of ("/a/b/Report.DOC") == "doc");
-    assert (DocumentWindow.extension_of ("README") == "");
+    assert_cmpstr (DocumentWindow.extension_of ("/a/b/Report.DOC"), CompareOperator.EQ, "doc");
+    assert_cmpstr (DocumentWindow.extension_of ("README"), CompareOperator.EQ, "");
     var window = window_with ();
-    assert (window.suggested_name ("pdf") == "Untitled.pdf");
+    assert_cmpstr (window.suggested_name ("pdf"), CompareOperator.EQ, "Untitled.pdf");
     window.open_now (File.new_for_path (in_root ("plan.v2.doc")));
     wait_until (() => window.doc);
-    assert (window.suggested_name ("txt") == "plan.v2.txt");
-    assert (window.is_writable_path ("x.TXT") && !window.is_writable_path ("x.pdf"));
-    assert (window.openable_extensions.length == 2 && window.openable_extensions[1] == "txt");
+    assert_cmpstr (window.suggested_name ("txt"), CompareOperator.EQ, "plan.v2.txt");
+    assert_true (window.is_writable_path ("x.TXT"));
+    assert_false (window.is_writable_path ("x.pdf"));
+    assert_cmpint ((int) window.openable_extensions.length, CompareOperator.EQ, 2);
+    assert_cmpstr (window.openable_extensions[1], CompareOperator.EQ, "txt");
     shut (window);
 }
 
@@ -273,10 +280,12 @@ void test_open_asks_first () {
     // Cancel keeps the document
     window.open_now (other);
     var dialog = await_window (typeof (Granite.MessageDialog));
-    assert (says (dialog, "Save changes to “one.doc” before opening another document?"));
+    assert_true (says (dialog, "Save changes to “one.doc” before opening another document?"));
     reply (0);
     settle ();
-    assert (window.document_name == "one.doc" && window.dirty && !window.took ("load two.doc"));
+    assert_cmpstr (window.document_name, CompareOperator.EQ, "one.doc");
+    assert_true (window.dirty);
+    assert_false (window.took ("load two.doc"));
 
     // A save that fails keeps it too, and offers Save As
     window.save_error = "disk full";
@@ -284,16 +293,17 @@ void test_open_asks_first () {
     reply (2);
     wait_until (() => window.took ("save one.doc true"));
     var failed = await_window (typeof (Granite.MessageDialog));
-    assert (says (failed, "Couldn’t save “one.doc”"));
-    assert (says (failed, "Your changes are still in the document. Try saving under another name or in another folder."));
+    assert_true (says (failed, "Couldn’t save “one.doc”"));
+    assert_true (says (failed, "Your changes are still in the document. Try saving under another name or in another folder."));
     reply (Gtk.ResponseType.CLOSE);
-    assert (!window.took ("load two.doc"));
+    assert_false (window.took ("load two.doc"));
 
     window.save_error = null;
     window.open_now (other);
     reply (2);
     wait_until (() => window.took ("load two.doc"));
-    assert (window.took ("saved one.doc") && window.document_name == "two.doc");
+    assert_true (window.took ("saved one.doc"));
+    assert_cmpstr (window.document_name, CompareOperator.EQ, "two.doc");
 
     window.change ();
     window.open_now (File.new_for_path (in_root ("three.doc")));
@@ -304,13 +314,13 @@ void test_open_asks_first () {
     window.prepare_ok = false;
     window.open_now (other);
     settle ();
-    assert (window.document_name == "three.doc");
+    assert_cmpstr (window.document_name, CompareOperator.EQ, "three.doc");
 
     // A file already open is shown where it is rather than opened twice
     var second = window_with ();
     second.open_now (File.new_for_path (in_root ("three.doc")));
     settle ();
-    assert (second.log.length == 0);
+    assert_cmpint ((int) second.log.length, CompareOperator.EQ, 0);
     ((ActionGroup) window).activate_action ("open-recent", new Variant.string (File.new_for_path (in_root ("four.doc")).get_uri ()));
     settle ();
     window.prepare_ok = true;
@@ -325,30 +335,34 @@ void test_close () {
     window.change ();
     window.close ();
     var dialog = await_window (typeof (Granite.MessageDialog));
-    assert (says (dialog, "Save changes to “close.doc” before closing?"));
+    assert_true (says (dialog, "Save changes to “close.doc” before closing?"));
     // A second request while the question is up does not ask again
     window.close ();
     reply (0);
     settle ();
-    assert (window.visible && !window.took ("state"));
+    assert_true (window.visible);
+    assert_false (window.took ("state"));
 
     window.prepare_ok = false;
     window.close ();
     settle ();
-    assert (window.visible && shown (typeof (Granite.MessageDialog)) == null);
+    assert_true (window.visible);
+    assert_null (shown (typeof (Granite.MessageDialog)));
     window.prepare_ok = true;
 
     window.close ();
     reply (2);
     wait_until (() => !window.visible);
-    assert (window.took ("save close.doc true") && window.took ("state"));
+    assert_true (window.took ("save close.doc true"));
+    assert_true (window.took ("state"));
 
     var discarded = window_with ("drop.doc");
     discarded.change ();
     discarded.close ();
     reply (1);
     wait_until (() => !discarded.visible);
-    assert (!discarded.took ("save drop.doc true") && discarded.took ("state"));
+    assert_false (discarded.took ("save drop.doc true"));
+    assert_true (discarded.took ("state"));
 
     var clean = window_with ("clean.doc");
     clean.close ();
@@ -369,32 +383,32 @@ void test_autosave () {
     window.snapshot_ok = false;
     window.change ();
     wait_until (() => window.took ("snapshot"));
-    assert (copies ().length == 0);
+    assert_cmpint ((int) copies ().length, CompareOperator.EQ, 0);
 
     window.snapshot_ok = true;
     wait_until (() => copies ().length == 1);
-    assert (copies ()[0] == "auto.doc");
+    assert_cmpstr (copies ()[0], CompareOperator.EQ, "auto.doc");
     // The same generation is not written again
     var written = window.log.length;
     settle (1600);
-    assert (window.log.length == written);
+    assert_cmpint ((int) window.log.length, CompareOperator.EQ, written);
 
     // A clean save removes the copy
     var done = false;
     window.save.begin ((obj, res) => done = window.save.end (res));
     wait_until (() => done);
-    assert (copies ().length == 0);
+    assert_cmpint ((int) copies ().length, CompareOperator.EQ, 0);
     window.change ();
     wait_until (() => copies ().length == 1);
     window.note_saved ();
-    assert (copies ().length == 0);
+    assert_cmpint ((int) copies ().length, CompareOperator.EQ, 0);
 
     // 0 turns autosave off
     window.autosave_seconds = 0;
     written = window.log.length;
     window.change ();
     settle (1600);
-    assert (window.log.length == written);
+    assert_cmpint ((int) window.log.length, CompareOperator.EQ, written);
     shut (window);
 }
 
@@ -407,38 +421,41 @@ void leave_copy (string id, string name) {
 void test_recovery_offer () {
     var window = window_with ();
     window.offer_recovery ();
-    assert (shown (typeof (Granite.MessageDialog)) == null);
+    assert_null (shown (typeof (Granite.MessageDialog)));
 
     leave_copy ("r1", "First");
     leave_copy ("r2", "Second");
     window.offer_recovery ();
     var dialog = await_window (typeof (Granite.MessageDialog));
-    assert (says (dialog, "Recover Unsaved Documents?"));
+    assert_true (says (dialog, "Recover Unsaved Documents?"));
     reply (1);
-    assert (copies ().length == 2 && !window.doc);
+    assert_cmpint ((int) copies ().length, CompareOperator.EQ, 2);
+    assert_false (window.doc);
 
     var before = app.get_windows ().length ();
     window.offer_recovery ();
     reply (2);
     wait_until (() => window.recovered && app.get_windows ().length () == before + 1);
-    assert (window.title.has_prefix ("• ") && window.has_unsaved_changes ());
+    assert_true (window.title.has_prefix ("• "));
+    assert_true (window.has_unsaved_changes ());
     var other = (TestDoc) app.get_windows ().data;
     wait_until (() => other != window && other.recovered);
 
     // A recovered document has no file of its own, so Save asks where to keep it
     window.save.begin ();
     answer (typeof (Gtk.FileChooserDialog), Gtk.ResponseType.CANCEL);
-    assert (window.recovered);
+    assert_true (window.recovered);
 
     shut (other);
     shut (window);
-    assert (copies ().length == 0);
+    assert_cmpint ((int) copies ().length, CompareOperator.EQ, 0);
 
     leave_copy ("r3", "Third");
     var last = window_with ();
     last.offer_recovery ();
     reply (0);
-    assert (copies ().length == 0 && !last.doc);
+    assert_cmpint ((int) copies ().length, CompareOperator.EQ, 0);
+    assert_false (last.doc);
     shut (last);
 }
 
@@ -474,8 +491,9 @@ void test_save_as () {
     window.save.begin ((obj, res) => state.result = window.save.end (res).to_string ());
     choose ("copy.doc");
     wait_until (() => state.result == "true");
-    assert (window.took ("save copy.doc false") && window.document_name == "copy.doc");
-    assert (window.took ("focus"));
+    assert_true (window.took ("save copy.doc false"));
+    assert_cmpstr (window.document_name, CompareOperator.EQ, "copy.doc");
+    assert_true (window.took ("focus"));
 
     // Each pair: what was typed, which format was picked, what is written
     string[] typed = { "noext", "twice.doc.doc", "switch.doc", "odd.pdf", "kept.txt" };
@@ -488,7 +506,7 @@ void test_save_as () {
         state = save_as (window);
         choose (typed[i], formats[i]);
         wait_until (() => state.result != null);
-        assert (window.took ("save %s false".printf (expected[i])));
+        assert_true (window.took ("save %s false".printf (expected[i])));
         if (expected[i] != typed[i]) {
             expect_toast (window, "Saving as “%s”".printf (expected[i]));
         }
@@ -516,10 +534,11 @@ void test_lossy_and_save_errors () {
 
     window.save_to.begin (path, false, (obj, res) => state.result = window.save_to.end (res).to_string ());
     var dialog = await_window (typeof (Granite.MessageDialog));
-    assert (says (dialog, "Lose formatting?") && says (dialog, "Plain text keeps only the words."));
+    assert_true (says (dialog, "Lose formatting?"));
+    assert_true (says (dialog, "Plain text keeps only the words."));
     reply (0);
     wait_until (() => state.result == "false");
-    assert (!window.took ("save rich.txt false"));
+    assert_false (window.took ("save rich.txt false"));
 
     state = new SaveAs ();
     window.save_to.begin (path, false, (obj, res) => state.result = window.save_to.end (res).to_string ());
@@ -547,21 +566,24 @@ void test_open_errors_and_panels () {
     window.load_fails = true;
     window.open_now (File.new_for_path (in_root ("broken.doc")));
     var dialog = await_window (typeof (Granite.MessageDialog));
-    assert (says (dialog, "Couldn’t open “broken.doc”"));
-    assert (says (dialog, "The file may be damaged, or in a format Scribe can’t read."));
-    assert (window.took ("open failed") && !window.doc);
+    assert_true (says (dialog, "Couldn’t open “broken.doc”"));
+    assert_true (says (dialog, "The file may be damaged, or in a format Scribe can’t read."));
+    assert_true (window.took ("open failed"));
+    assert_false (window.doc);
     reply (Gtk.ResponseType.CLOSE);
 
     window.show_unreachable_error ("dropped.doc");
     dialog = await_window (typeof (Granite.MessageDialog));
-    assert (says (dialog, "Dropping this file didn’t give Scribe permission to read it. Use Open instead."));
+    assert_true (says (dialog, "Dropping this file didn’t give Scribe permission to read it. Use Open instead."));
     reply (Gtk.ResponseType.CLOSE);
 
     var form = new Form ();
     form.shortcut ("Bold", null, "<Control>b");
     window.shortcuts (form);
     var panel = await_window (typeof (Panel));
-    assert (panel.title == "Keyboard Shortcuts" && says (panel, "Ctrl+B") && panel.transient_for == window);
+    assert_cmpstr (panel.title, CompareOperator.EQ, "Keyboard Shortcuts");
+    assert_true (says (panel, "Ctrl+B"));
+    assert_true (panel.transient_for == window);
     window.log.remove_range (0, window.log.length);
     answer (typeof (Panel), Gtk.ResponseType.CLOSE);
     // Closing it gives the keyboard back to the document
@@ -569,8 +591,11 @@ void test_open_errors_and_panels () {
 
     window.about ();
     var about = (Gtk.AboutDialog) await_window (typeof (Gtk.AboutDialog));
-    assert (about.program_name == "Scribe" && about.version == "1.2" && about.comments == "Writes things");
-    assert (about.transient_for == window && about.license_type == Gtk.License.GPL_3_0);
+    assert_cmpstr (about.program_name, CompareOperator.EQ, "Scribe");
+    assert_cmpstr (about.version, CompareOperator.EQ, "1.2");
+    assert_cmpstr (about.comments, CompareOperator.EQ, "Writes things");
+    assert_true (about.transient_for == window);
+    assert_cmpint (about.license_type, CompareOperator.EQ, Gtk.License.GPL_3_0);
     about.destroy ();
     shut (window);
 }
@@ -581,7 +606,8 @@ void test_print_and_export () {
     var done = false;
     window.print_document.begin (() => done = true);
     wait_until (() => done);
-    assert (window.took ("print") && toast_count (window, "Couldn’t print “print.doc”") == 0);
+    assert_true (window.took ("print"));
+    assert_cmpint ((int) toast_count (window, "Couldn’t print “print.doc”"), CompareOperator.EQ, 0);
     window.print_fails = true;
     window.print_document.begin ();
     expect_toast (window, "Couldn’t print “print.doc”");
@@ -589,7 +615,7 @@ void test_print_and_export () {
     window.export_pdf.begin ();
     choose ("out.pdf");
     expect_toast (window, "Exported “out.pdf”");
-    assert (window.took ("pdf out.pdf"));
+    assert_true (window.took ("pdf out.pdf"));
     window.export_pdf.begin ();
     choose ("bare");
     wait_until (() => window.took ("pdf bare.pdf"));
@@ -601,7 +627,7 @@ void test_print_and_export () {
 
     window.export_pdf_to.begin (in_root ("shown.pdf"));
     wait_until (() => toast_count (window, "Exported “shown.pdf”") > 0);
-    assert (button (window.toast_overlay, "Show in Files").visible);
+    assert_true (button (window.toast_overlay, "Show in Files").visible);
     window.toast_overlay.dismiss_all ();
 
     window.pdf_error = "no fonts";
@@ -612,7 +638,7 @@ void test_print_and_export () {
         done = true;
     });
     wait_until (() => done);
-    assert (!ok);
+    assert_false (ok);
     expect_toast (window, "Couldn’t export “bad.pdf”");
 
     window.prepare_ok = false;
@@ -620,7 +646,7 @@ void test_print_and_export () {
     window.print_document.begin ();
     window.export_pdf.begin ();
     settle ();
-    assert (window.log.length == 0);
+    assert_cmpint ((int) window.log.length, CompareOperator.EQ, 0);
     shut (window);
 }
 
@@ -635,8 +661,9 @@ void test_open_chooser () {
     });
     var chooser = (Gtk.FileChooserDialog) await_window (typeof (Gtk.FileChooserDialog));
     var filters = chooser.get_filters ();
-    assert (filters.get_n_items () == 2 && ((Gtk.FileFilter) filters.get_item (0)).name == "Documents");
-    assert (((Gtk.FileFilter) filters.get_item (1)).name == "All Files");
+    assert_cmpint ((int) filters.get_n_items (), CompareOperator.EQ, 2);
+    assert_cmpstr (((Gtk.FileFilter) filters.get_item (0)).name, CompareOperator.EQ, "Documents");
+    assert_cmpstr (((Gtk.FileFilter) filters.get_item (1)).name, CompareOperator.EQ, "All Files");
     try {
         chooser.set_file (File.new_for_path (in_root ("Documents/pick.doc")));
     } catch (Error e) {
@@ -645,7 +672,8 @@ void test_open_chooser () {
     settle (500);
     answer (typeof (Gtk.FileChooserDialog), Gtk.ResponseType.ACCEPT);
     wait_until (() => done);
-    assert (picked != null && picked.get_basename () == "pick.doc");
+    assert_nonnull (picked);
+    assert_cmpstr (picked.get_basename (), CompareOperator.EQ, "pick.doc");
 
     done = false;
     window.pick.begin ((obj, res) => {
@@ -654,7 +682,7 @@ void test_open_chooser () {
     });
     answer (typeof (Gtk.FileChooserDialog), Gtk.ResponseType.CANCEL);
     wait_until (() => done);
-    assert (picked == null);
+    assert_null (picked);
     shut (window);
 }
 
@@ -678,7 +706,8 @@ void test_recent_and_menus () {
     var window = window_with ();
     var menu = new Menu ();
     window.refresh_recent (menu, "No Recent Documents", 2);
-    assert (recent_labels (menu).length == 1 && recent_labels (menu)[0] == "No Recent Documents");
+    assert_cmpint ((int) recent_labels (menu).length, CompareOperator.EQ, 1);
+    assert_cmpstr (recent_labels (menu)[0], CompareOperator.EQ, "No Recent Documents");
 
     foreach (var name in new string[] { "old.doc", "picture.png", "new.txt", "newest.doc" }) {
         put_file (in_root (name), "x");
@@ -688,10 +717,10 @@ void test_recent_and_menus () {
     }
     // Newest first, documents only, no more than asked for
     wait_until (() => recent_labels (menu).length == 2 && recent_labels (menu)[0] == "newest.doc");
-    assert (recent_labels (menu)[1] == "new.txt");
+    assert_cmpstr (recent_labels (menu)[1], CompareOperator.EQ, "new.txt");
     string action;
     menu.get_item_attribute (0, "action", "s", out action);
-    assert (action == "win.open-recent");
+    assert_cmpstr (action, CompareOperator.EQ, "win.open-recent");
     shut (window);
 
     // When a header menu closes, the keyboard goes back to the document
@@ -710,25 +739,29 @@ void test_recent_and_menus () {
     shut (with_menu);
 }
 
-void test_application () {
+// Before and after each case: the application's windows are what the next one counts
+void close_documents (void* fixture) {
     foreach (var window in app.get_windows ()) {
         ((TestDoc) window).force_close ();
     }
-    settle ();
-    assert (app.configured == 1);
+    close_windows (fixture);
+}
+
+void test_application () {
+    assert_cmpint ((int) app.configured, CompareOperator.EQ, 1);
 
     // The first launch makes a window and offers what an earlier session left behind
     leave_copy ("app1", "Left behind");
     app.activate ();
-    assert (app.made.length == 1);
+    assert_cmpint ((int) app.made.length, CompareOperator.EQ, 1);
     var window = app.made[0];
     wait_until (() => shown (typeof (Granite.MessageDialog)) != null);
     reply (0);
     app.activate ();
-    assert (app.made.length == 1);
+    assert_cmpint ((int) app.made.length, CompareOperator.EQ, 1);
 
     app.activate_action ("new-document", null);
-    assert (window.took ("new"));
+    assert_true (window.took ("new"));
 
     // Several files: the first in the front window, the others in windows of their own
     put_file (in_root ("a.doc"), "a");
@@ -741,11 +774,12 @@ void test_application () {
     app.activate_action ("quit", null);
     wait_until (() => !window.visible);
     reply (0);
-    assert (app.made[1].visible);
+    assert_true (app.made[1].visible);
     shut (app.made[1]);
 
     app.activate_action ("new-document", null);
-    assert (app.made.length == 3 && app.made[2].took ("blank"));
+    assert_cmpint ((int) app.made.length, CompareOperator.EQ, 3);
+    assert_true (app.made[2].took ("blank"));
     shut (app.made[2]);
 }
 
@@ -769,7 +803,7 @@ void test_second_instance () {
     window.present ();
     wait_until (() => finished);
     wait_until (() => window.took ("new"));
-    assert (app.made.length == before);
+    assert_cmpint ((int) app.made.length, CompareOperator.EQ, before);
     shut (window);
     for (var i = before; i < app.made.length; i++) {
         shut (app.made[i]);
@@ -783,16 +817,9 @@ int main (string[] args) {
         return second.made.length == 0 ? status : 1;
     }
     root = private_folders ();
-    if (Environment.find_program_in_path ("dbus-daemon") == null) {
+    var bus = private_bus ();
+    if (bus == null) {
         return 77;
-    }
-    // A bus of the test's own, up before GTK first connects to one
-    var bus = new TestDBus (TestDBusFlags.NONE);
-    // (which unsets DISPLAY, so keep it)
-    var x_display = Environment.get_variable ("DISPLAY");
-    bus.up ();
-    if (x_display != null) {
-        Environment.set_variable ("DISPLAY", x_display, true);
     }
     if (!Gtk.init_check ()) {
         bus.stop ();
@@ -802,6 +829,7 @@ int main (string[] args) {
 
     Test.init (ref args);
     Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
+    var window_suite = new TestSuite ("window");
     app = new TestApp ();
     try {
         app.register ();
@@ -809,20 +837,21 @@ int main (string[] args) {
         error ("%s", e.message);
     }
     app.hold ();
-    Test.add_func ("/window/title", test_title);
-    Test.add_func ("/window/names", test_names);
-    Test.add_func ("/window/open-asks-first", test_open_asks_first);
-    Test.add_func ("/window/close", test_close);
-    Test.add_func ("/window/autosave", test_autosave);
-    Test.add_func ("/window/recovery-offer", test_recovery_offer);
-    Test.add_func ("/window/save-as", test_save_as);
-    Test.add_func ("/window/lossy-and-save-errors", test_lossy_and_save_errors);
-    Test.add_func ("/window/open-errors-and-panels", test_open_errors_and_panels);
-    Test.add_func ("/window/print-and-export", test_print_and_export);
-    Test.add_func ("/window/open-chooser", test_open_chooser);
-    Test.add_func ("/window/recent-and-menus", test_recent_and_menus);
-    Test.add_func ("/window/application", test_application);
-    Test.add_func ("/window/second-instance", test_second_instance);
+    window_suite.add (new TestCase ("title", close_documents, (fixture) => test_title (), close_documents));
+    window_suite.add (new TestCase ("names", close_documents, (fixture) => test_names (), close_documents));
+    window_suite.add (new TestCase ("open-asks-first", close_documents, (fixture) => test_open_asks_first (), close_documents));
+    window_suite.add (new TestCase ("close", close_documents, (fixture) => test_close (), close_documents));
+    window_suite.add (new TestCase ("autosave", close_documents, (fixture) => test_autosave (), close_documents));
+    window_suite.add (new TestCase ("recovery-offer", close_documents, (fixture) => test_recovery_offer (), close_documents));
+    window_suite.add (new TestCase ("save-as", close_documents, (fixture) => test_save_as (), close_documents));
+    window_suite.add (new TestCase ("lossy-and-save-errors", close_documents, (fixture) => test_lossy_and_save_errors (), close_documents));
+    window_suite.add (new TestCase ("open-errors-and-panels", close_documents, (fixture) => test_open_errors_and_panels (), close_documents));
+    window_suite.add (new TestCase ("print-and-export", close_documents, (fixture) => test_print_and_export (), close_documents));
+    window_suite.add (new TestCase ("open-chooser", close_documents, (fixture) => test_open_chooser (), close_documents));
+    window_suite.add (new TestCase ("recent-and-menus", close_documents, (fixture) => test_recent_and_menus (), close_documents));
+    window_suite.add (new TestCase ("application", close_documents, (fixture) => test_application (), close_documents));
+    window_suite.add (new TestCase ("second-instance", close_documents, (fixture) => test_second_instance (), close_documents));
+    TestSuite.get_root ().add_suite ((owned) window_suite);
     var status = Test.run ();
     // Not `down`: it fails the run if anything still holds the session bus, which GTK does until exit.
     bus.stop ();

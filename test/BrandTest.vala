@@ -5,13 +5,13 @@
 
 // Pure arithmetic: no display needed. Every app's brand pair must keep readable header bar text.
 void test_known_ratios () {
-    assert (Math.fabs (OculusCraft.Brand.contrast ("#000000", "#ffffff") - 21.0) < 0.01);
-    assert (Math.fabs (OculusCraft.Brand.contrast ("#ffffff", "#ffffff") - 1.0) < 0.001);
+    assert_cmpfloat_with_epsilon (OculusCraft.Brand.contrast ("#000000", "#ffffff"), 21.0, 0.01);
+    assert_cmpfloat_with_epsilon (OculusCraft.Brand.contrast ("#ffffff", "#ffffff"), 1.0, 0.001);
 }
 
 void test_text_follows_the_background () {
-    assert (OculusCraft.Brand.text_on ("#6cc18f") == "#1a1a1a");
-    assert (OculusCraft.Brand.text_on ("#185c37") == "#ffffff");
+    assert_cmpstr (OculusCraft.Brand.text_on ("#6cc18f"), CompareOperator.EQ, "#1a1a1a");
+    assert_cmpstr (OculusCraft.Brand.text_on ("#185c37"), CompareOperator.EQ, "#ffffff");
 }
 
 void test_app_brands_are_readable () {
@@ -32,8 +32,8 @@ void test_app_brands_are_readable () {
 
 void test_css_names_the_colour () {
     var css = new OculusCraft.Brand ("#cf4033", "#8f2a22").css (true);
-    assert (css.contains ("@define-color color_primary #8f2a22;"));
-    assert (css.contains ("color: #ffffff"));
+    assert_true (css.contains ("@define-color color_primary #8f2a22;"));
+    assert_true (css.contains ("color: #ffffff"));
 }
 
 int main (string[] args) {

@@ -30,15 +30,17 @@ void test_alert_dialog () {
     string? got = null;
     dialog.choose.begin (window, null, (obj, res) => got = dialog.choose.end (res));
     var shown_dialog = (Granite.MessageDialog) await_window (typeof (Granite.MessageDialog));
-    assert (shown_dialog.transient_for == window && shown_dialog.modal);
-    assert (says (shown_dialog, "Delete it?") && says (shown_dialog, "It cannot be undone."));
-    assert (dialog.extra_child.is_ancestor (shown_dialog));
-    assert (button (shown_dialog, "Delete").has_css_class ("destructive-action"));
-    assert (button (shown_dialog, "Archive").has_css_class ("suggested-action"));
-    assert (!button (shown_dialog, "Keep").has_css_class ("suggested-action"));
+    assert_true (shown_dialog.transient_for == window);
+    assert_true (shown_dialog.modal);
+    assert_true (says (shown_dialog, "Delete it?"));
+    assert_true (says (shown_dialog, "It cannot be undone."));
+    assert_true (dialog.extra_child.is_ancestor (shown_dialog));
+    assert_true (button (shown_dialog, "Delete").has_css_class ("destructive-action"));
+    assert_true (button (shown_dialog, "Archive").has_css_class ("suggested-action"));
+    assert_false (button (shown_dialog, "Keep").has_css_class ("suggested-action"));
     shown_dialog.response (1);
     wait_until (() => got != null);
-    assert (got == "delete");
+    assert_cmpstr (got, CompareOperator.EQ, "delete");
 
     // Escape or the close button answers with the close response
     var plain = new AlertDialog ("Just so you know", null);
@@ -47,10 +49,10 @@ void test_alert_dialog () {
     got = null;
     plain.choose.begin (null, null, (obj, res) => got = plain.choose.end (res));
     var second = (Granite.MessageDialog) await_window (typeof (Granite.MessageDialog));
-    assert (!second.secondary_label.visible);
+    assert_false (second.secondary_label.visible);
     second.response (Gtk.ResponseType.DELETE_EVENT);
     wait_until (() => got != null);
-    assert (got == "ok");
+    assert_cmpstr (got, CompareOperator.EQ, "ok");
 
     // With no close response, dismissing says nothing
     var silent = new AlertDialog ("Quiet", null);
@@ -58,7 +60,7 @@ void test_alert_dialog () {
     silent.response.connect (() => answers++);
     silent.present (null);
     answer (typeof (Granite.MessageDialog), Gtk.ResponseType.DELETE_EVENT);
-    assert (answers == 0);
+    assert_cmpint ((int) answers, CompareOperator.EQ, 0);
     window.destroy ();
 }
 
@@ -71,7 +73,7 @@ void test_panel_and_form () {
     }
     GLib.Application.set_default (app);
     app.set_accels_for_action ("win.save", { "<Control>s" });
-    assert (OculusCraft.Application.accel_tooltip ("win.save", "Save").contains ("Ctrl"));
+    assert_true (OculusCraft.Application.accel_tooltip ("win.save", "Save").contains ("Ctrl"));
 
     var form = new Form ();
     form.section ("File");
@@ -86,22 +88,30 @@ void test_panel_and_form () {
     form.row ("Name:", entry);
     form.row ("Live:", toggle);
     form.option (check);
-    assert (says (form, "Ctrl+S") && says (form, "Ctrl+C") && says (form, "Pinch"));
+    assert_true (says (form, "Ctrl+S"));
+    assert_true (says (form, "Ctrl+C"));
+    assert_true (says (form, "Pinch"));
     // Text fields fill their column, other controls keep their size
-    assert (entry.hexpand && entry.halign == Gtk.Align.FILL);
-    assert (!toggle.hexpand && toggle.halign == Gtk.Align.START && check.halign == Gtk.Align.START);
+    assert_true (entry.hexpand);
+    assert_cmpint (entry.halign, CompareOperator.EQ, Gtk.Align.FILL);
+    assert_false (toggle.hexpand);
+    assert_cmpint (toggle.halign, CompareOperator.EQ, Gtk.Align.START);
+    assert_cmpint (check.halign, CompareOperator.EQ, Gtk.Align.START);
     int column, row, width, height;
     form.query_child (check, out column, out row, out width, out height);
-    assert (column == 0 && width == 2);
+    assert_cmpint ((int) column, CompareOperator.EQ, 0);
+    assert_cmpint ((int) width, CompareOperator.EQ, 2);
 
     var window = host ();
     var applied = 0;
     var panel = new Panel ("Options", form, 500, "Apply");
     panel.applied.connect (() => applied++);
     panel.show_over (window);
-    assert (panel.transient_for == window && panel.default_width == 500 && says (panel, "Options"));
+    assert_true (panel.transient_for == window);
+    assert_cmpint ((int) panel.default_width, CompareOperator.EQ, 500);
+    assert_true (says (panel, "Options"));
     answer (typeof (Panel), Gtk.ResponseType.CANCEL);
-    assert (applied == 0);
+    assert_cmpint ((int) applied, CompareOperator.EQ, 0);
     var again = new Panel ("Options", new Gtk.Label ("x"), 0, "Apply");
     again.applied.connect (() => applied++);
     again.show_over (null);
@@ -120,7 +130,7 @@ void test_template_chooser () {
     var empty = new TemplateChooser ();
     var done = false;
     empty.choose.begin (window, (obj, res) => {
-        assert (empty.choose.end (res) == null);
+        assert_null (empty.choose.end (res));
         done = true;
     });
     wait_until (() => done);
@@ -135,10 +145,13 @@ void test_template_chooser () {
     chooser.choose.begin (window, (obj, res) => picked = chooser.choose.end (res));
     var panel = (Panel) await_window (typeof (Panel));
     var list = (Gtk.ListBox) first (panel, typeof (Gtk.ListBox));
-    assert (says (panel, "Blank") && says (panel, "An empty page") && says (panel, "Letter"));
+    assert_true (says (panel, "Blank"));
+    assert_true (says (panel, "An empty page"));
+    assert_true (says (panel, "Letter"));
     // The preview replaces the icon and is only a picture
-    assert (preview.is_ancestor (list) && !((Gtk.Widget) preview.get_parent ()).can_target);
-    assert (list.get_selected_row ().get_index () == 0);
+    assert_true (preview.is_ancestor (list));
+    assert_false (((Gtk.Widget) preview.get_parent ()).can_target);
+    assert_cmpint ((int) list.get_selected_row ().get_index (), CompareOperator.EQ, 0);
     button (panel, "Create").clicked ();
     wait_until (() => picked == "blank");
 
@@ -151,7 +164,7 @@ void test_template_chooser () {
     second.choose.begin (window, (obj, res) => picked = second.choose.end (res));
     panel = (Panel) await_window (typeof (Panel));
     list = (Gtk.ListBox) first (panel, typeof (Gtk.ListBox));
-    assert (button (panel, "Use") != null);
+    assert_nonnull (button (panel, "Use"));
     list.row_activated (list.get_row_at_index (1));
     wait_until (() => picked == "b");
 
@@ -209,13 +222,16 @@ void test_word_art () {
     var gallery = (Gtk.FlowBox) first (panel, typeof (Gtk.FlowBox));
     var flat = gallery.get_child_at_index (0).child;
     var rich = gallery.get_child_at_index (1).child;
-    assert (flat.tooltip_text == "Flat" && gallery.get_child_at_index (0).is_selected ());
+    assert_cmpstr (flat.tooltip_text, CompareOperator.EQ, "Flat");
+    assert_true (gallery.get_child_at_index (0).is_selected ());
     // Each swatch is drawn the way its style says: fill colour; shadow under a gradient; unknown outline in black
-    assert (painted (flat, "#ff0000") > 20);
-    assert (painted (flat, "#ff00ff") == 0);
-    assert (painted (rich, "#000000") > 20);
+    assert_cmpint ((int) painted (flat, "#ff0000"), CompareOperator.GT, 20);
+    assert_cmpint ((int) painted (flat, "#ff00ff"), CompareOperator.EQ, 0);
+    assert_cmpint ((int) painted (rich, "#000000"), CompareOperator.GT, 20);
     apply (panel, chosen);
-    assert (chosen.text == "Hello" && chosen.style == "flat" && chosen.transform == null);
+    assert_cmpstr (chosen.text, CompareOperator.EQ, "Hello");
+    assert_cmpstr (chosen.style, CompareOperator.EQ, "flat");
+    assert_null (chosen.transform);
 
     panel = open_art (chosen, false, true, { wave });
     gallery = (Gtk.FlowBox) first (panel, typeof (Gtk.FlowBox));
@@ -223,38 +239,42 @@ void test_word_art () {
     gallery.select_child (gallery.get_child_at_index (1));
     ((Gtk.DropDown) first (panel, typeof (Gtk.DropDown))).selected = 1;
     apply (panel, chosen);
-    assert (chosen.text == "New words" && chosen.style == "rich" && chosen.transform == "wave");
+    assert_cmpstr (chosen.text, CompareOperator.EQ, "New words");
+    assert_cmpstr (chosen.style, CompareOperator.EQ, "rich");
+    assert_cmpstr (chosen.transform, CompareOperator.EQ, "wave");
 
     // Editing changes nothing unless asked; blank text keeps the old words
     panel = open_art (chosen, true, true, { wave });
     ((Gtk.Entry) first (panel, typeof (Gtk.Entry))).text = "   ";
     apply (panel, chosen);
-    assert (chosen.text == "Hello" && chosen.style == null && chosen.transform == null);
+    assert_cmpstr (chosen.text, CompareOperator.EQ, "Hello");
+    assert_null (chosen.style);
+    assert_null (chosen.transform);
 
     panel = open_art (chosen, true, false, { wave });
-    assert (all (panel, typeof (Gtk.Entry)).length == 0);
+    assert_cmpint ((int) all (panel, typeof (Gtk.Entry)).length, CompareOperator.EQ, 0);
     ((Gtk.DropDown) first (panel, typeof (Gtk.DropDown))).selected = 1;
     apply (panel, chosen);
-    assert (chosen.transform == "none");
+    assert_cmpstr (chosen.transform, CompareOperator.EQ, "none");
 
     panel = open_art (chosen, true, false, { wave });
     ((Gtk.DropDown) first (panel, typeof (Gtk.DropDown))).selected = 2;
     apply (panel, chosen);
-    assert (chosen.transform == "wave");
+    assert_cmpstr (chosen.transform, CompareOperator.EQ, "wave");
 
     panel = open_art (chosen, false, true, {});
-    assert (all (panel, typeof (Gtk.DropDown)).length == 0);
+    assert_cmpint ((int) all (panel, typeof (Gtk.DropDown)).length, CompareOperator.EQ, 0);
     var count = chosen.count;
     panel.response (Gtk.ResponseType.CANCEL);
     wait_until (() => shown (typeof (Panel)) == null);
-    assert (chosen.count == count);
+    assert_cmpint (chosen.count, CompareOperator.EQ, count);
 }
 
 class Sent : Object {
     public GenericArray<string> commands = new GenericArray<string> ();
     public int done = 0;
     public string take () {
-        assert (commands.length == 1);
+        assert_cmpint ((int) commands.length, CompareOperator.EQ, 1);
         var only = commands[0];
         commands.remove_index (0);
         return only;
@@ -271,7 +291,7 @@ Sent watch (FormatControls controls) {
 void test_format_buttons () {
     var controls = new FormatControls ("quill");
     var sent = watch (controls);
-    assert (controls.swatch_class == "quill-swatch");
+    assert_cmpstr (controls.swatch_class, CompareOperator.EQ, "quill-swatch");
 
     var row = controls.wrap_row ();
     var bold = controls.toggle ("format-text-bold-symbolic", "Bold", "win.bold", "format.bold");
@@ -287,33 +307,37 @@ void test_format_buttons () {
     group.append (controls.separator ());
     row.append (group);
     row.append (controls.spaced ());
-    assert (((Gtk.Label) letter.child).label == "I" && bold.icon_name == "format-text-bold-symbolic");
-    assert (labelled.label == "Borders" && labelled.tooltip_text == "Borders" && labelled.menu_model == menu);
-    assert (iconed.icon_name == "list-add-symbolic" && iconed.tooltip_text == "Insert things");
+    assert_cmpstr (((Gtk.Label) letter.child).label, CompareOperator.EQ, "I");
+    assert_cmpstr (bold.icon_name, CompareOperator.EQ, "format-text-bold-symbolic");
+    assert_cmpstr (labelled.label, CompareOperator.EQ, "Borders");
+    assert_cmpstr (labelled.tooltip_text, CompareOperator.EQ, "Borders");
+    assert_true (labelled.menu_model == menu);
+    assert_cmpstr (iconed.icon_name, CompareOperator.EQ, "list-add-symbolic");
+    assert_cmpstr (iconed.tooltip_text, CompareOperator.EQ, "Insert things");
 
     bold.clicked ();
-    assert (sent.take () == "format.bold -");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "format.bold -");
     letter.clicked ();
-    assert (sent.take () == "format.italic -");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "format.italic -");
     own.clicked ();
     paste.clicked ();
-    assert (sent.take () == "edit.paste {}");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "edit.paste {}");
     percent.clicked ();
-    assert (sent.take () == "format.percent -");
-    assert (sent.done == 4);
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "format.percent -");
+    assert_cmpint ((int) sent.done, CompareOperator.EQ, 4);
     // Showing the selection's state sends nothing
     controls.syncing = true;
     bold.clicked ();
     controls.syncing = false;
-    assert (sent.commands.length == 0);
+    assert_cmpint ((int) sent.commands.length, CompareOperator.EQ, 0);
 
     var size = controls.size_spin ("format.size");
     size.value = 14;
-    assert (sent.take () == "format.size {\"size\":14}");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "format.size {\"size\":14}");
     controls.syncing = true;
     size.value = 20;
     controls.syncing = false;
-    assert (sent.commands.length == 0);
+    assert_cmpint ((int) sent.commands.length, CompareOperator.EQ, 0);
 
     var align = controls.alignment ({ "left", "right" }, { "a", "b" }, { "Left", "Right" }, { null, null },
                                     { "align.left", "align.right" });
@@ -322,17 +346,20 @@ void test_format_buttons () {
     controls.syncing = true;
     align.show ("left");
     controls.syncing = false;
-    assert (left.active && !right.active && sent.commands.length == 0);
+    assert_true (left.active);
+    assert_false (right.active);
+    assert_cmpint ((int) sent.commands.length, CompareOperator.EQ, 0);
     right.active = true;
-    assert (sent.take () == "align.right -");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "align.right -");
     // The active alignment cannot be switched off
     right.active = false;
-    assert (right.active && sent.commands.length == 0);
+    assert_true (right.active);
+    assert_cmpint ((int) sent.commands.length, CompareOperator.EQ, 0);
 
     var rgba = Gdk.RGBA ();
     rgba.parse ("#3689e6");
-    assert (FormatControls.hex (rgba) == "3689E6");
-    assert (FormatControls.string_params ("name", "a\"b") == "{\"name\":\"a\\\"b\"}");
+    assert_cmpstr (FormatControls.hex (rgba), CompareOperator.EQ, "3689E6");
+    assert_cmpstr (FormatControls.string_params ("name", "a\"b"), CompareOperator.EQ, "{\"name\":\"a\\\"b\"}");
 }
 
 void test_color_button () {
@@ -349,36 +376,36 @@ void test_color_button () {
 
     var apply_button = (Gtk.Button) color.get_first_child ();
     var swatch = apply_button.child;
-    assert (painted (swatch, "#ff0000") > 100);
+    assert_cmpint ((int) painted (swatch, "#ff0000"), CompareOperator.GT, 100);
     apply_button.clicked ();
-    assert (sent.take () == "format.color {\"color\":\"FF0000\"}");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "format.color {\"color\":\"FF0000\"}");
 
     var arrow = (Gtk.MenuButton) color.get_last_child ();
     arrow.popup ();
     wait_until (() => arrow.popover.get_mapped ());
     var choice = button (arrow.popover, "#68B723");
-    assert (painted (choice.child, "#68B723") > 100);
+    assert_cmpint ((int) painted (choice.child, "#68B723"), CompareOperator.GT, 100);
     choice.clicked ();
-    assert (sent.take () == "format.color {\"color\":\"68B723\"}");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "format.color {\"color\":\"68B723\"}");
     wait_until (() => !arrow.popover.visible);
     // The button now applies, and shows, the colour last picked
-    assert (painted (swatch, "#68B723") > 100);
+    assert_cmpint ((int) painted (swatch, "#68B723"), CompareOperator.GT, 100);
     apply_button.clicked ();
-    assert (sent.take () == "format.color {\"color\":\"68B723\"}");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "format.color {\"color\":\"68B723\"}");
     ((Gtk.Button) hashed.get_first_child ()).clicked ();
-    assert (sent.take () == "cell.fill {\"color\":\"#FF0000\"}");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "cell.fill {\"color\":\"#FF0000\"}");
 
     // Any other colour comes from the colour dialog; cancelling it changes nothing
     button (arrow.popover, "More Colours…").clicked ();
     answer (typeof (Gtk.Dialog), Gtk.ResponseType.CANCEL);
     settle ();
-    assert (sent.commands.length == 0);
+    assert_cmpint ((int) sent.commands.length, CompareOperator.EQ, 0);
     button (arrow.popover, "More Colours…").clicked ();
     var dialog = (Gtk.Dialog) await_window (typeof (Gtk.Dialog));
-    assert (dialog.title == "Text Colour");
+    assert_cmpstr (dialog.title, CompareOperator.EQ, "Text Colour");
     dialog.response (Gtk.ResponseType.OK);
     wait_until (() => sent.commands.length == 1);
-    assert (sent.take () == "format.color {\"color\":\"68B723\"}");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "format.color {\"color\":\"68B723\"}");
     window.destroy ();
 }
 
@@ -390,23 +417,26 @@ void test_font_picker () {
     var model = (Gtk.StringList) picker.widget.model;
 
     picker.set_families ({ "Alpha Sans", "Beta Serif", "Gamma Mono" });
-    assert (model.get_n_items () == 3 && model.get_string (2) == "Gamma Mono");
+    assert_cmpint ((int) model.get_n_items (), CompareOperator.EQ, 3);
+    assert_cmpstr (model.get_string (2), CompareOperator.EQ, "Gamma Mono");
     // Filling the list is not a choice
-    assert (!controls.syncing && sent.commands.length == 0);
+    assert_false (controls.syncing);
+    assert_cmpint ((int) sent.commands.length, CompareOperator.EQ, 0);
     picker.widget.selected = 1;
-    assert (sent.take () == "format.font {\"name\":\"Beta Serif\"}");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "format.font {\"name\":\"Beta Serif\"}");
 
     controls.syncing = true;
     picker.show ("Gamma Mono");
-    assert (picker.widget.selected == 2);
+    assert_cmpint ((int) picker.widget.selected, CompareOperator.EQ, 2);
     // A family the document brought that the list does not have is added
     picker.show ("Delta");
-    assert (picker.widget.selected == 3 && model.get_string (3) == "Delta");
+    assert_cmpint ((int) picker.widget.selected, CompareOperator.EQ, 3);
+    assert_cmpstr (model.get_string (3), CompareOperator.EQ, "Delta");
     picker.show (null);
     picker.show ("");
-    assert (model.get_n_items () == 4);
+    assert_cmpint ((int) model.get_n_items (), CompareOperator.EQ, 4);
     controls.syncing = false;
-    assert (sent.commands.length == 0);
+    assert_cmpint ((int) sent.commands.length, CompareOperator.EQ, 0);
 
     var search = (Gtk.SearchEntry) first (picker.widget, typeof (Gtk.SearchEntry));
     var popover = (Gtk.Popover) search.get_ancestor (typeof (Gtk.Popover));
@@ -415,7 +445,7 @@ void test_font_picker () {
     search.text = "zzz";
     wait_until (() => says (popover, "No matching fonts") && label (popover, "No matching fonts").visible);
     search.activate ();
-    assert (sent.commands.length == 0);
+    assert_cmpint ((int) sent.commands.length, CompareOperator.EQ, 0);
     // A name starting with what was typed beats one that only contains it
     picker.set_families ({ "Old Sans", "Sansation" });
     controls.syncing = true;
@@ -425,16 +455,17 @@ void test_font_picker () {
     wait_until (() => !label (popover, "No matching fonts").visible);
     var done = sent.done;
     search.activate ();
-    assert (sent.take () == "format.font {\"name\":\"Sansation\"}" && sent.done > done);
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "format.font {\"name\":\"Sansation\"}");
+    assert_cmpint (sent.done, CompareOperator.GT, done);
     popover.popup ();
     search.text = "ld s";
     search.activate ();
-    assert (sent.take () == "format.font {\"name\":\"Old Sans\"}");
+    assert_cmpstr (sent.take (), CompareOperator.EQ, "format.font {\"name\":\"Old Sans\"}");
 
     picker.use_installed ();
-    assert (model.get_n_items () > 0);
+    assert_cmpint ((int) model.get_n_items (), CompareOperator.GT, 0);
     for (uint i = 1; i < model.get_n_items (); i++) {
-        assert (model.get_string (i - 1).collate (model.get_string (i)) <= 0);
+        assert_cmpint ((int) model.get_string (i - 1).collate (model.get_string (i)), CompareOperator.LE, 0);
     }
     window.destroy ();
 }
@@ -453,10 +484,11 @@ void test_style_keys () {
     var target = new Gtk.Button.with_label ("cell");
     var menus = 0;
     Style.add_context_menu_keys (target, () => menus++);
-    assert (press (target, Gdk.Key.Menu));
-    assert (press (target, Gdk.Key.F10, Gdk.ModifierType.SHIFT_MASK));
-    assert (!press (target, Gdk.Key.F10) && !press (target, Gdk.Key.a));
-    assert (menus == 2);
+    assert_true (press (target, Gdk.Key.Menu));
+    assert_true (press (target, Gdk.Key.F10, Gdk.ModifierType.SHIFT_MASK));
+    assert_false (press (target, Gdk.Key.F10));
+    assert_false (press (target, Gdk.Key.a));
+    assert_cmpint ((int) menus, CompareOperator.EQ, 2);
 
     var list = new Gtk.ListBox ();
     list.append (new Gtk.Label ("one"));
@@ -469,27 +501,29 @@ void test_style_keys () {
     box.append (after);
     Style.leave_on_tab (list);
     // Outside a window there is nowhere to go
-    assert (!press (list, Gdk.Key.Tab));
+    assert_false (press (list, Gdk.Key.Tab));
     var window = host (box);
     var row = list.get_row_at_index (0);
 
     row.grab_focus ();
-    assert (press (list, Gdk.Key.Tab));
-    assert (window.get_focus () == after && list.can_focus);
+    assert_true (press (list, Gdk.Key.Tab));
+    assert_true (window.get_focus () == after);
+    assert_true (list.can_focus);
     row.grab_focus ();
-    assert (press (list, Gdk.Key.ISO_Left_Tab));
-    assert (window.get_focus () == before);
+    assert_true (press (list, Gdk.Key.ISO_Left_Tab));
+    assert_true (window.get_focus () == before);
     row.grab_focus ();
-    assert (press (list, Gdk.Key.Tab, Gdk.ModifierType.SHIFT_MASK));
-    assert (window.get_focus () == before);
+    assert_true (press (list, Gdk.Key.Tab, Gdk.ModifierType.SHIFT_MASK));
+    assert_true (window.get_focus () == before);
     // Ctrl+Tab and other keys are left alone
-    assert (!press (list, Gdk.Key.Tab, Gdk.ModifierType.CONTROL_MASK) && !press (list, Gdk.Key.Down));
+    assert_false (press (list, Gdk.Key.Tab, Gdk.ModifierType.CONTROL_MASK));
+    assert_false (press (list, Gdk.Key.Down));
 
     // With nothing further on, it wraps round
     box.remove (after);
     row.grab_focus ();
-    assert (press (list, Gdk.Key.Tab));
-    assert (window.get_focus () == before);
+    assert_true (press (list, Gdk.Key.Tab));
+    assert_true (window.get_focus () == before);
     window.destroy ();
 }
 
@@ -508,10 +542,11 @@ void test_style_load () {
 
     var styles = Adw.StyleManager.get_default ();
     styles.color_scheme = Adw.ColorScheme.FORCE_LIGHT;
-    assert (painted (bar, "#b00020") > 1000);
+    assert_cmpint ((int) painted (bar, "#b00020"), CompareOperator.GT, 1000);
     // The shade follows the desktop's choice while running
     styles.color_scheme = Adw.ColorScheme.FORCE_DARK;
-    assert (painted (bar, "#004d40") > 1000 && painted (bar, "#b00020") == 0);
+    assert_cmpint ((int) painted (bar, "#004d40"), CompareOperator.GT, 1000);
+    assert_cmpint ((int) painted (bar, "#b00020"), CompareOperator.EQ, 0);
     styles.color_scheme = Adw.ColorScheme.DEFAULT;
     window.destroy ();
 }
@@ -526,7 +561,7 @@ string write_pdf (string name, double width, double height, int pages) {
         cr.show_page ();
     }
     surface.finish ();
-    assert (surface.status () == Cairo.Status.SUCCESS);
+    assert_cmpint (surface.status (), CompareOperator.EQ, Cairo.Status.SUCCESS);
     return path;
 }
 
@@ -578,8 +613,9 @@ Error? run_print (string pdf, Gtk.Window window, int response) {
 
 void test_printing () {
     var path = Printing.temp_path ("quill");
-    assert (path.has_prefix (Environment.get_user_cache_dir ()) && path.has_suffix (".pdf"));
-    assert (path != Printing.temp_path ("quill"));
+    assert_true (path.has_prefix (Environment.get_user_cache_dir ()));
+    assert_true (path.has_suffix (".pdf"));
+    assert_cmpstr (path, CompareOperator.NE, Printing.temp_path ("quill"));
 
     // Only the print-to-file backend, so nothing can reach a real printer
     Gtk.Settings.get_default ().gtk_print_backends = "file";
@@ -591,25 +627,26 @@ void test_printing () {
     } catch (Error e) {
         error ("%s", e.message);
     }
-    assert (run_print (broken, window, Gtk.ResponseType.CANCEL) != null);
-    assert (!FileUtils.test (broken, FileTest.EXISTS));
+    assert_true (run_print (broken, window, Gtk.ResponseType.CANCEL) != null);
+    assert_false (FileUtils.test (broken, FileTest.EXISTS));
 
     var cancelled = write_pdf ("cancel.pdf", 200, 300, 1);
-    assert (run_print (cancelled, window, Gtk.ResponseType.CANCEL) == null);
-    assert (!FileUtils.test (cancelled, FileTest.EXISTS));
+    assert_no_error (run_print (cancelled, window, Gtk.ResponseType.CANCEL));
+    assert_false (FileUtils.test (cancelled, FileTest.EXISTS));
 
     var printed = write_pdf ("job.pdf", 400, 200, 2);
     print_output = Path.build_filename (root, "printed.pdf");
-    assert (run_print (printed, window, Gtk.ResponseType.OK) == null);
-    assert (!FileUtils.test (printed, FileTest.EXISTS));
+    assert_no_error (run_print (printed, window, Gtk.ResponseType.OK));
+    assert_false (FileUtils.test (printed, FileTest.EXISTS));
     wait_until (() => FileUtils.test (print_output, FileTest.EXISTS));
     try {
         var result = new Poppler.Document.from_file (File.new_for_path (print_output).get_uri (), null);
-        assert (result.get_n_pages () == 2);
+        assert_cmpint ((int) result.get_n_pages (), CompareOperator.EQ, 2);
         double w, h;
         result.get_page (0).get_size (out w, out h);
         // Pages keep their own size and orientation
-        assert (Math.fabs (w - 400) < 1 && Math.fabs (h - 200) < 1);
+        assert_cmpint ((int) Math.fabs (w - 400), CompareOperator.LT, 1);
+        assert_cmpint ((int) Math.fabs (h - 200), CompareOperator.LT, 1);
     } catch (Error e) {
         error ("%s", e.message);
     }
@@ -619,45 +656,55 @@ void test_printing () {
 void test_raster_and_nodes () {
     uint8[] pixels = { 255, 0, 0, 255, 0, 255, 0, 255 };
     var texture = Raster.texture (pixels, 2, 1, 8);
-    assert (texture.width == 2 && texture.height == 1);
+    assert_cmpint ((int) texture.width, CompareOperator.EQ, 2);
+    assert_cmpint ((int) texture.height, CompareOperator.EQ, 1);
 
     var cache = new NodeCache (2);
     var snapshot = new Gtk.Snapshot ();
     snapshot.append_color ({ 1, 0, 0, 1 }, { { 0, 0 }, { 4, 4 } });
     var node = snapshot.free_to_node ();
     cache.put ("chart", node, 5);
-    assert (cache.count == 1 && cache.get_node ("chart", 5) == node);
+    assert_cmpint ((int) cache.count, CompareOperator.EQ, 1);
+    assert_true (cache.get_node ("chart", 5) == node);
     // Stale or absent is nothing
-    assert (cache.get_node ("chart", 6) == null && cache.get_node ("other", 0) == null);
+    assert_null (cache.get_node ("chart", 6));
+    assert_null (cache.get_node ("other", 0));
     cache.remove ("chart");
-    assert (cache.count == 0);
+    assert_cmpint ((int) cache.count, CompareOperator.EQ, 0);
     cache.put ("a", node, 1);
     cache.put ("b", node, 1);
     cache.put ("c", node, 1);
-    assert (cache.count == 2 && cache.get_node ("a", 1) == null);
+    assert_cmpint ((int) cache.count, CompareOperator.EQ, 2);
+    assert_null (cache.get_node ("a", 1));
     cache.clear ();
-    assert (cache.count == 0);
+    assert_cmpint ((int) cache.count, CompareOperator.EQ, 0);
 }
 
 int main (string[] args) {
     root = private_folders ();
-    if (!Gtk.init_check ()) {
+    var bus = private_bus ();
+    if (bus == null || !Gtk.init_check ()) {
         return 77;
     }
     Granite.init ();
     Adw.init ();
     Test.init (ref args);
     Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
-    Test.add_func ("/widgets/alert-dialog", test_alert_dialog);
-    Test.add_func ("/widgets/panel-and-form", test_panel_and_form);
-    Test.add_func ("/widgets/template-chooser", test_template_chooser);
-    Test.add_func ("/widgets/word-art", test_word_art);
-    Test.add_func ("/widgets/format-buttons", test_format_buttons);
-    Test.add_func ("/widgets/color-button", test_color_button);
-    Test.add_func ("/widgets/font-picker", test_font_picker);
-    Test.add_func ("/widgets/style-keys", test_style_keys);
-    Test.add_func ("/widgets/style-load", test_style_load);
-    Test.add_func ("/widgets/printing", test_printing);
-    Test.add_func ("/widgets/raster-and-nodes", test_raster_and_nodes);
-    return Test.run ();
+    var widgets_suite = new TestSuite ("widgets");
+    widgets_suite.add (new TestCase ("alert-dialog", set_up_nothing, (fixture) => test_alert_dialog (), close_windows));
+    widgets_suite.add (new TestCase ("panel-and-form", set_up_nothing, (fixture) => test_panel_and_form (), close_windows));
+    widgets_suite.add (new TestCase ("template-chooser", set_up_nothing, (fixture) => test_template_chooser (), close_windows));
+    widgets_suite.add (new TestCase ("word-art", set_up_nothing, (fixture) => test_word_art (), close_windows));
+    widgets_suite.add (new TestCase ("format-buttons", set_up_nothing, (fixture) => test_format_buttons (), close_windows));
+    widgets_suite.add (new TestCase ("color-button", set_up_nothing, (fixture) => test_color_button (), close_windows));
+    widgets_suite.add (new TestCase ("font-picker", set_up_nothing, (fixture) => test_font_picker (), close_windows));
+    widgets_suite.add (new TestCase ("style-keys", set_up_nothing, (fixture) => test_style_keys (), close_windows));
+    widgets_suite.add (new TestCase ("style-load", set_up_nothing, (fixture) => test_style_load (), close_windows));
+    widgets_suite.add (new TestCase ("printing", set_up_nothing, (fixture) => test_printing (), close_windows));
+    widgets_suite.add (new TestCase ("raster-and-nodes", set_up_nothing, (fixture) => test_raster_and_nodes (), close_windows));
+    TestSuite.get_root ().add_suite ((owned) widgets_suite);
+    var status = Test.run ();
+    // As in WindowTest: `down` and releasing the bus both wait on the connection GTK keeps until exit
+    bus.stop ();
+    Process.exit (status);
 }

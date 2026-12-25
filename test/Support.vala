@@ -10,11 +10,37 @@ delegate bool Condition ();
 void wait_until (Condition condition) {
     var timer = new Timer ();
     while (!condition ()) {
-        assert (timer.elapsed () < 20);
+        assert_cmpint ((int) timer.elapsed (), CompareOperator.LT, 20);
         if (!MainContext.default ().iteration (false)) {
             Thread.usleep (2000);
         }
     }
+}
+
+void set_up_nothing (void* fixture) {
+}
+
+// A case that stopped half way must not leave its windows to the next one
+void close_windows (void* fixture) {
+    foreach (unowned var widget in Gtk.Window.list_toplevels ()) {
+        ((Gtk.Window) widget).destroy ();
+    }
+    settle (0);
+}
+
+/* A bus of the test's own, up before GTK first connects to one (which unsets DISPLAY, so keep it). Null when there
+   is no dbus-daemon to run it. */
+TestDBus? private_bus () {
+    if (Environment.find_program_in_path ("dbus-daemon") == null) {
+        return null;
+    }
+    var bus = new TestDBus (TestDBusFlags.NONE);
+    var display = Environment.get_variable ("DISPLAY");
+    bus.up ();
+    if (display != null) {
+        Environment.set_variable ("DISPLAY", display, true);
+    }
+    return bus;
 }
 
 // Lets queued idles and redraws run.
@@ -65,7 +91,7 @@ GenericArray<Gtk.Widget> all (Gtk.Widget root, Type type) {
 
 Gtk.Widget first (Gtk.Widget root, Type type) {
     var found = all (root, type);
-    assert (found.length > 0);
+    assert_cmpint ((int) found.length, CompareOperator.GT, 0);
     return found[0];
 }
 
@@ -145,7 +171,7 @@ uint8[] paint (Gtk.Widget widget, out int width, out int height) {
 // How many painted pixels are within a little of `colour` ("#rrggbb").
 int painted (Gtk.Widget widget, string colour) {
     var want = Gdk.RGBA ();
-    assert (want.parse (colour));
+    assert_true (want.parse (colour));
     int width, height;
     var pixels = paint (widget, out width, out height);
     var count = 0;
