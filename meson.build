@@ -18,6 +18,7 @@ deps = [
     dependency('gio-2.0'),
     dependency('gtk4'),
     dependency('granite-9'),
+    dependency('marble-9'),
     dependency('json-glib-1.0'),
     dependency('pangocairo'),
     dependency('poppler-glib'),
@@ -32,7 +33,6 @@ sources = files(
     'src/Worker.vala',
     'src/EngineSession.vala',
     'src/Style.vala',
-    'src/Brand.vala',
     'src/ZoomControl.vala',
     'src/StatusBar.vala',
     'src/Raster.vala',
@@ -65,7 +65,7 @@ import('pkgconfig').generate(
     name: 'oculuscraft-@0@'.format(api_version),
     description: 'Shared GTK4 and Granite code for the Oculus Desktop office applications',
     subdirs: 'oculuscraft-@0@'.format(api_version),
-    requires: ['gtk4', 'granite-9', 'json-glib-1.0', 'poppler-glib', 'libadwaita-1'],
+    requires: ['gtk4', 'granite-9', 'marble-9', 'json-glib-1.0', 'poppler-glib', 'libadwaita-1'],
 )
 
 # For use as a meson subproject (see the consuming apps' meson.build):
@@ -78,16 +78,6 @@ oculuscraft_dep = declare_dependency(
     include_directories: include_directories('.'),
     dependencies: deps,
 )
-
-# Pure tests: no display needed.
-brand_test = executable(
-    'test-brand',
-    'test/BrandTest.vala',
-    'src/Brand.vala',
-    dependencies: [dependency('glib-2.0'), dependency('gobject-2.0'), meson.get_compiler('c').find_library('m')],
-    build_by_default: false,
-)
-test('brand', brand_test)
 
 # The cache sits in Raster.vala beside the texture helper; the test links only what it needs.
 raster_test = executable(

@@ -528,7 +528,7 @@ void test_style_keys () {
 }
 
 void test_style_load () {
-    var brand = new Brand ("#b00020", "#004d40");
+    var brand = new Marble.Brand ("#b00020", "#004d40");
     Style.load ("quill", ".craft-app-rule { min-width: 123px; min-height: 77px; }", brand);
 
     // The app's own rules come along with the shared ones
@@ -536,7 +536,7 @@ void test_style_load () {
     sized.add_css_class ("craft-app-rule");
     var bar = new Gtk.HeaderBar ();
     var window = new Gtk.Window () { child = sized, titlebar = bar, default_width = 400, default_height = 300 };
-    window.add_css_class ("oculus-brand");
+    brand.apply (window);
     window.present ();
     wait_until (() => sized.get_width () == 123 && sized.get_height () == 77);
 

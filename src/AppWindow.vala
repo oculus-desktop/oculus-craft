@@ -10,8 +10,10 @@ namespace OculusCraft {
      */
     public abstract class AppWindow : Gtk.ApplicationWindow {
         construct {
-            // The header bar of the app's own windows carries the brand colour (see `Brand`).
-            add_css_class ("oculus-brand");
+            // The header bar of the app's own windows carries the brand colour (see `Marble.Brand`).
+            if (Style.current_brand != null) {
+                Style.current_brand.apply (this);
+            }
         }
 
         /** True while the window shows its welcome screen and nothing is loading. */
