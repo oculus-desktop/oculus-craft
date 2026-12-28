@@ -1,6 +1,6 @@
 project(
     'oculus-craft',
-    'vala', 'c',
+    'vala', 'c', 'cpp',
     version: '0.1.0',
     license: 'GPL-3.0-or-later',
     meson_version: '>=0.58.0'
@@ -26,7 +26,19 @@ deps = [
     meson.get_compiler('c').find_library('m'),
 ]
 
+# The thesaurus: libmythes is C++, behind a small C face that the Vala code binds through vapi/.
+add_project_arguments('--vapidir', meson.current_source_dir() / 'vapi', language: 'vala')
+# A library of its own, so that valac never sees the `mythes` package name (it has no vapi).
+thesaurus_lib = static_library(
+    'craft-thesaurus',
+    'src/thesaurus/craft-thesaurus.cpp',
+    dependencies: [dependency('mythes'), dependency('glib-2.0')],
+    pic: true,
+)
+
 sources = files(
+    'src/Thesaurus.vala',
+    'src/ThesaurusDialog.vala',
     'src/Dialogs.vala',
     'src/TemplateChooser.vala',
     'src/WordArt.vala',
@@ -50,7 +62,10 @@ sources = files(
 liboculuscraft = library(
     'oculuscraft',
     sources,
-    dependencies: deps,
+    dependencies: deps + [meson.get_compiler('cpp').find_library('mythes-1.2')],
+    link_whole: thesaurus_lib,
+    include_directories: include_directories('src/thesaurus'),
+    vala_args: ['--pkg', 'craft-thesaurus'],
     version: '1.0.0',
     soversion: api_version,
     vala_header: 'oculuscraft.h',
@@ -78,6 +93,11 @@ oculuscraft_dep = declare_dependency(
     include_directories: include_directories('.'),
     dependencies: deps,
 )
+
+# Where apps find the release version of their own source (the nearest 27.0-N tag):
+#   version = run_command('sh', craft.get_variable('app_version'), meson.project_source_root(), check: true)
+app_version = meson.current_source_dir() / 'tools' / 'app-version.sh'
+stamp_metainfo = meson.current_source_dir() / 'tools' / 'stamp-metainfo.sh'
 
 # The cache sits in Raster.vala beside the texture helper; the test links only what it needs.
 raster_test = executable(
@@ -127,3 +147,22 @@ window_test = executable(
 )
 # Choosers and autosave make this take about half a minute
 test('window', window_test, timeout: 120, is_parallel: false)
+
+# The thesaurus reader, and its dialog when there is a display
+thesaurus_test = executable(
+    'test-thesaurus',
+    'test/ThesaurusTest.vala',
+    link_with: liboculuscraft,
+    include_directories: include_directories('.'),
+    dependencies: deps,
+    build_by_default: false,
+)
+test('thesaurus', thesaurus_test, is_parallel: false)
+
+version_test = executable(
+    'test-version',
+    'test/VersionTest.vala',
+    dependencies: [dependency('glib-2.0'), dependency('gobject-2.0')],
+    build_by_default: false,
+)
+test('version', version_test, env: ['CRAFT_TOOLS=' + meson.current_source_dir() / 'tools'])

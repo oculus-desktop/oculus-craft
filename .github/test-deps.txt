@@ -5,3 +5,7 @@ pkgconfig(pangocairo)
 pkgconfig(poppler-glib)
 pkgconfig(libadwaita-1)
 pkgconfig(marble-9)
+gcc-c++
+pkgconfig(mythes)
+mythes-devel
+git-core
