@@ -97,7 +97,7 @@ namespace OculusCraft {
                         tooltip_text = _("Replace with “%s”").printf (replacement)
                     };
                     button.add_css_class ("flat");
-                    button.clicked.connect (() => pick (replacement));
+                    button.clicked.connect (() => use_synonym (replacement));
                     flow.append (button);
                     synonym_count++;
                 }
@@ -115,7 +115,7 @@ namespace OculusCraft {
             return true;
         }
 
-        private void pick (string synonym) {
+        private void use_synonym (string synonym) {
             chosen (word, word_index, synonym);
             destroy ();
         }
